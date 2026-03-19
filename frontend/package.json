@@ -1,0 +1,22 @@
+{
+  "name": "ghiffqr-frontend",
+  "version": "1.0.0",
+  "description": "Modern QR Code Generator by Muhammad Ghiffari",
+  "author": "Muhammad Ghiffari",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "vite": "^8.0.1"
+  },
+  "dependencies": {
+    "gsap": "^3.14.2",
+    "three": "^0.183.2"
+  }
+}
