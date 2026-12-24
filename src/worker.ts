@@ -2,7 +2,7 @@
 
 import { zipSync } from 'fflate'
 import { check } from './check'
-import { encode, pixels, svg, type Level, type Look, type Picture } from './code'
+import { encode, LEVELS, pixels, svg, type Level, type Look, type Picture } from './code'
 
 export interface Settings extends Look {
   format: 'png' | 'svg'
@@ -11,14 +11,23 @@ export interface Settings extends Look {
   largest: number
 }
 
+export interface Made {
+  blob: Blob
+  version: number
+  /** Can be higher than the one asked for: the library uses the room that is left. */
+  level: Level
+}
+
 const jobs = {
-  async make(text: string, settings: Settings): Promise<Blob> {
+  async make(text: string, settings: Settings): Promise<Made> {
     const code = encode(text, settings.level, settings.smallest, settings.largest)
-    if (settings.format === 'svg') return new Blob([svg(code, settings)], { type: 'image/svg+xml' })
+    const level = (Object.keys(LEVELS) as Level[]).find((key) => LEVELS[key] === code.errorCorrectionLevel)!
+    const facts = { version: code.version, level }
+    if (settings.format === 'svg') return { ...facts, blob: new Blob([svg(code, settings)], { type: 'image/svg+xml' }) }
     const { data, width, height } = pixels(code, settings)
     const canvas = new OffscreenCanvas(width, height)
     canvas.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0)
-    return canvas.convertToBlob({ type: 'image/png' })
+    return { ...facts, blob: await canvas.convertToBlob({ type: 'image/png' }) }
   },
 
   async check(picture: Picture, text: string): Promise<string | null> {

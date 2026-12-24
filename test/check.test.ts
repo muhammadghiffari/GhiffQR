@@ -95,6 +95,7 @@ test('the version stays between the smallest and the largest', () => {
   expect(encode('hi', 'M', 5, 40).version).toBe(5)
   expect(() => encode('hi', 'M', 10, 5)).toThrow('The smallest version is larger than the largest one.')
   expect(() => encode('x'.repeat(100), 'M', 1, 2)).toThrow('The text does not fit into version 2. Allow a larger version.')
+  expect(() => encode('x'.repeat(3000), 'M', 1, 2)).toThrow('The text is too long for a QR code: 3000 bytes.')
   expect(() => encode('x'.repeat(2332), 'M', 1, 40)).toThrow('The text is too long for a QR code: 2332 bytes.')
 })
 

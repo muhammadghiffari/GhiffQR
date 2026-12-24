@@ -3,59 +3,128 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GhiffQR: QR codes in batches, each one checked</title>
-    <meta name="description" content="Make up to 500 QR codes from a table. Every picture is read back before you download it. Nothing leaves your browser." />
+    <title>GhiffQR: QR codes, each one checked</title>
+    <meta name="description" content="Make one QR code from a text or up to 500 from a table. Every picture is read back before you get it. Nothing leaves your browser." />
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
-  <body>
+  <body data-way="one">
+    <canvas id="background" aria-hidden="true"></canvas>
+
     <header>
-      <h1>GhiffQR</h1>
-      <p>Up to 500 QR codes from one table. Each picture is read back before you get it.</p>
+      <div class="logo">
+        <img src="./icon.svg" alt="" width="36" height="36" />
+        <p><strong>GhiffQR</strong> Muhammad Ghiffari</p>
+      </div>
+      <a href="https://github.com/muhammadghiffari/GhiffQR">GitHub</a>
     </header>
 
-    <main>
+    <div class="hero">
+      <h1>Make QR codes <span>that are checked</span></h1>
+      <p>Every picture is read back before you get it. Nothing leaves your browser.</p>
+    </div>
+
+    <nav aria-label="One code or many">
+      <a href="#one">One code</a>
+      <a href="#many">Many codes</a>
+    </nav>
+
+    <main class="card">
       <form id="form">
-        <div class="field">
+        <h2>Settings</h2>
+
+        <div class="field one">
+          <label for="text">Your text</label>
+          <textarea id="text" rows="4" placeholder="A web address, a phone number, any text" aria-describedby="text-error">https://github.com/muhammadghiffari</textarea>
+        </div>
+
+        <div class="field many">
           <label for="table">Your table</label>
-          <p id="table-help">The first line is <code>name,text</code>. Then one line for each code.</p>
-          <textarea id="table" rows="9" spellcheck="false" autocapitalize="off" aria-describedby="table-help error">name,text
+          <p id="table-help">The first line is <code>name,text</code>. Then one line for each code, at most 500.</p>
+          <textarea id="table" rows="7" spellcheck="false" autocapitalize="off" aria-describedby="table-help error">name,text
 menu,https://example.com/menu
 table 1,https://example.com/order?table=1
 wifi,"Ask at the counter, please"</textarea>
-          <label class="file">Open a CSV file<input id="file" type="file" accept=".csv,.txt,text/csv,text/plain" /></label>
+          <label class="button">Open a CSV file<input id="file" type="file" accept=".csv,.txt,text/csv,text/plain" /></label>
         </div>
 
-        <div class="settings">
+        <div class="field many">
+          <label for="format">Format</label>
+          <select id="format"><option value="png">PNG</option><option value="svg">SVG</option></select>
+        </div>
+
+        <div class="pair">
           <div class="field">
-            <label for="format">Format</label>
-            <select id="format"><option value="png">PNG</option><option value="svg">SVG</option></select>
+            <label for="level">Error correction</label>
+            <select id="level">
+              <option value="L">Low (L), 7%</option>
+              <option value="M" selected>Medium (M), 15%</option>
+              <option value="Q">High (Q), 25%</option>
+              <option value="H">Highest (H), 30%</option>
+            </select>
           </div>
           <div class="field">
             <label for="scale">Pixels per square</label>
             <input id="scale" type="number" min="2" max="20" step="1" value="8" required />
           </div>
           <div class="field">
-            <label for="level">Error correction</label>
-            <select id="level">
-              <option value="L">Low, 7%</option>
-              <option value="M" selected>Medium, 15%</option>
-              <option value="Q">High, 25%</option>
-              <option value="H">Highest, 30%</option>
-            </select>
+            <label for="dark">Code colour</label>
+            <input id="dark" type="color" value="#000000" />
           </div>
-          <div class="field pair">
-            <label>Code<input id="dark" type="color" value="#000000" /></label>
-            <label>Background<input id="light" type="color" value="#ffffff" /></label>
+          <div class="field">
+            <label for="light">Background colour</label>
+            <input id="light" type="color" value="#ffffff" />
           </div>
         </div>
 
-        <p id="error" class="error" role="alert"></p>
-        <button id="start" class="primary">Make and check codes</button>
+        <div class="field">
+          <label class="switch">Transparent background<input id="transparent" type="checkbox" aria-describedby="transparent-help" /></label>
+          <p id="transparent-help" hidden>The code is checked on white. It cannot be read on a dark background.</p>
+        </div>
+
+        <details>
+          <summary>More settings</summary>
+          <div class="pair">
+            <div class="field">
+              <label for="smallest">Smallest version</label>
+              <input id="smallest" type="number" min="1" max="40" step="1" value="1" required />
+            </div>
+            <div class="field">
+              <label for="largest">Largest version</label>
+              <input id="largest" type="number" min="1" max="40" step="1" value="40" required />
+            </div>
+          </div>
+        </details>
+
+        <p id="text-error" class="error one" role="alert"></p>
+        <p id="error" class="error many" role="alert"></p>
+        <button id="start" class="primary" aria-keyshortcuts="Control+Enter">Make code</button>
+        <p class="shortcut">Ctrl+Enter does the same.</p>
       </form>
 
-      <section id="results" aria-labelledby="summary">
-        <h2 id="summary" role="status">No codes yet</h2>
+      <section class="output one" aria-labelledby="preview">
+        <h2 id="preview">Preview</h2>
+        <div id="frame">
+          <p>Your code will appear here</p>
+          <img id="picture" alt="" hidden />
+          <span class="scan"></span>
+        </div>
+        <p id="verdict" role="status"></p>
+        <dl id="facts">
+          <div><dt>Version</dt><dd></dd></div>
+          <div><dt>Size</dt><dd></dd></div>
+          <div><dt>Correction</dt><dd></dd></div>
+        </dl>
+        <div class="actions">
+          <button class="button" type="button" aria-label="Download PNG" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>PNG</button>
+          <button class="button" type="button" aria-label="Download SVG" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>SVG</button>
+          <button class="button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>Copy</button>
+        </div>
+      </section>
+
+      <section class="output many" aria-labelledby="results">
+        <h2 id="results">Results</h2>
+        <p id="summary" role="status">No codes yet</p>
         <progress id="progress" aria-label="Codes checked" value="0" max="1" hidden></progress>
         <p id="hint">Your codes will appear here. Codes that cannot be read are listed first, with the reason.</p>
         <button id="download" class="primary" type="button" hidden></button>
@@ -70,8 +139,10 @@ wifi,"Ask at the counter, please"</textarea>
     </main>
 
     <footer>
-      <p>QR codes by <a href="https://www.nayuki.io/page/qr-code-generator-library">Project Nayuki’s library</a>. Page by <a href="https://github.com/muhammadghiffari/GhiffQR">Muhammad Ghiffari</a>. <a href="./licenses.txt">Licences</a></p>
       <p>Your texts stay in this browser. The page is not allowed to open a connection.</p>
+      <p>QR codes by <a href="https://www.nayuki.io/page/qr-code-generator-library">Project Nayuki’s library</a></p>
+      <p>Page by <a href="https://github.com/muhammadghiffari">Muhammad Ghiffari</a></p>
+      <p><a href="./licenses.txt">Licences</a></p>
     </footer>
     <script type="module" src="./src/main.ts"></script>
   </body>

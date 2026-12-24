@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 
 /** No connection, no script or style from elsewhere. Only in the build: the dev server needs a connection to reload. */
-const policy = "default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' blob:; " +
+const policy = "default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' blob:; font-src 'self'; " +
   "base-uri 'none'; form-action 'none'"
 
 const finish: Plugin = {
@@ -12,8 +12,8 @@ const finish: Plugin = {
     { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
   ],
   generateBundle() {
-    const texts = ['LICENSE', 'node_modules/jsqr/LICENSE', 'node_modules/fflate/LICENSE']
-    const names = ['GhiffQR and Project Nayuki’s QR code library', 'jsQR', 'fflate']
+    const texts = ['LICENSE', ...['jsqr', 'fflate', 'three', '@fontsource/syne', '@fontsource/dm-mono'].map((name) => `node_modules/${name}/LICENSE`)]
+    const names = ['GhiffQR and Project Nayuki’s QR code library', 'jsQR', 'fflate', 'three.js', 'Syne (font)', 'DM Mono (font)']
     const source = texts.map((file, at) => `${names[at]}\n\n${readFileSync(file, 'utf8')}`).join(`\n${'='.repeat(80)}\n\n`)
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: `\uFEFF${source}` })
   },
@@ -22,7 +22,11 @@ const finish: Plugin = {
 export default defineConfig({
   base: './', // GitHub Pages serves the page from a folder
   plugins: [finish],
-  build: { modulePreload: { polyfill: false } },
+  build: {
+    modulePreload: { polyfill: false },
+    assetsInlineLimit: 0, // the policy allows no pictures or fonts inside the style sheet
+    chunkSizeWarningLimit: 600, // three, which is loaded after the page is ready
+  },
   worker: { format: 'es' },
   test: { include: ['test/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0])

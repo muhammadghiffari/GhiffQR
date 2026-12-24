@@ -33,7 +33,7 @@ export function check(picture: Picture, text: string): string | null {
     found = find(picture)
   }
   if (!found) return readsWhenLarger(picture) ? TOO_SMALL : 'The reader found no code in the picture.'
-  if (found.data !== text) return `The code reads as “${found.data.slice(0, 80)}”, not as the text in the table.`
+  if (found.data !== text) return `The code reads as “${found.data.slice(0, 80)}”, not as your text.`
 
   const { topLeftCorner: a, topRightCorner: b } = found.location
   const square = (times * Math.hypot(a.x - b.x, a.y - b.y)) / (17 + 4 * found.version)

@@ -1,16 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
-import jsQR from 'jsqr'
 import { encode, pixels } from '../src/code'
-
-const start = (page: Page) => page.getByRole('button', { name: 'Make and check codes' })
-const summary = (page: Page) => page.locator('#summary')
-
-async function fill(page: Page, table: string) {
-  await page.goto('/')
-  await page.getByLabel('Your table').fill(table)
-}
+import { fill, open, start, summary, verdict, withBackground } from './tools'
 
 async function zip(page: Page) {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Download/ }).click()])
@@ -18,7 +10,7 @@ async function zip(page: Page) {
 }
 
 test('the example gives a ZIP with a PNG for each row', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#many')
   await start(page).click()
   await expect(summary(page)).toHaveText('All 3 codes can be read')
   const files = await zip(page)
@@ -44,14 +36,14 @@ test('codes that fail are listed with the reason and stay out of the ZIP', async
 
 test('weak colours make every code fail', async ({ page }) => {
   await fill(page, 'name,text\na,halo')
-  await page.getByLabel('Code', { exact: true }).fill('#dddddd')
+  await page.getByLabel('Code colour').fill('#dddddd')
   await start(page).click()
   await expect(page.locator('#failed')).toContainText('too alike')
   await expect(page.getByRole('button', { name: /^Download/ })).toBeHidden()
 })
 
 test('a CSV file from Excel can be opened, a wrong one is explained', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#many')
   const file = page.getByLabel('Open a CSV file')
   await file.setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFFname;text\r\nmeja;Café, 1\r\n') })
   await start(page).click()
@@ -65,10 +57,12 @@ test('a CSV file from Excel can be opened, a wrong one is explained', async ({ p
 
 test('500 codes: the page stays responsive, nothing leaves it, all of them arrive', async ({ page, baseURL }) => {
   test.setTimeout(240_000) // a slow GitHub computer must not fail this
+  await withBackground(page)
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   const rows = Array.from({ length: 500 }, (_, i) => `code ${i + 1},https://example.com/table/${i + 1}?from=print`)
   await fill(page, ['name,text', ...rows].join('\n'))
+  await expect.poll(() => requests.join()).toContain('/background-')
   await page.evaluate(() => {
     const seen = ((window as unknown as { longest: number[] }).longest = [0])
     new PerformanceObserver((list) => list.getEntries().forEach((entry) => seen.push(entry.duration))).observe({ entryTypes: ['longtask'] })
@@ -98,19 +92,14 @@ test('every file in the ZIP says what its row says, with the chosen settings', a
   await fill(page, ['name,text', ...Object.entries(rows).map((row) => row.join())].join('\n'))
   await page.getByLabel('Pixels per square').fill('5')
   await page.getByLabel('Error correction').selectOption('H')
-  await page.getByLabel('Code', { exact: true }).fill('#003366')
-  await page.getByLabel('Background').fill('#ffeecc')
+  await page.getByLabel('Code colour').fill('#003366')
+  await page.getByLabel('Background colour').fill('#ffeecc')
   await start(page).click()
   await expect(summary(page)).toHaveText('All 3 codes can be read')
   const files = await zip(page)
   for (const [name, text] of Object.entries(rows)) {
-    const { data, width, height } = await page.evaluate(async (bytes) => {
-      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
-      context.drawImage(image, 0, 0)
-      return { data: [...context.getImageData(0, 0, image.width, image.height).data], width: image.width, height: image.height }
-    }, [...files[`${name}.png`]])
-    expect(jsQR(new Uint8ClampedArray(data), width, height)?.data).toBe(text)
+    const { data, width, reads } = await open(page, files[`${name}.png`], 'image/png')
+    expect(reads).toBe(text)
     expect(data.slice(0, 3)).toEqual([0xff, 0xee, 0xcc])
     expect(width).toBe(pixels(encode(text, 'H'), { scale: 5, dark: '#003366', light: '#ffeecc' }).width)
   }
@@ -156,12 +145,180 @@ test('codes of the last table are gone when a new table is refused', async ({ pa
   await expect(summary(page)).toHaveText('No codes yet')
 })
 
-for (const width of [390, 1440])
-  test(`nothing sticks out at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await fill(page, `name,text\n${'a-very-long-name-without-spaces'.repeat(3)},halo\nb,\nc,1\nd,2\ne,3\nf,4\ng,5`)
-    await start(page).click()
-    await expect(summary(page)).toHaveText('6 of 7 codes can be read')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/qr-${width}.png`, fullPage: true })
+const make = (page: Page) => page.getByRole('button', { name: 'Make code' })
+const save = (page: Page, format: string) => page.getByRole('button', { name: `Download ${format}` })
+const copy = (page: Page) => page.getByRole('button', { name: 'Copy' })
+
+async function saved(page: Page, format: 'PNG' | 'SVG') {
+  const [download] = await Promise.all([page.waitForEvent('download'), save(page, format).click()])
+  expect(download.suggestedFilename()).toBe(`ghiffqr.${format.toLowerCase()}`)
+  return open(page, readFileSync(await download.path()), format === 'PNG' ? 'image/png' : 'image/svg+xml')
+}
+
+test('one code: the page opens with a checked code, and Ctrl+Enter makes a new one', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  expect((await saved(page, 'PNG')).reads).toBe('https://github.com/muhammadghiffari')
+  await page.getByLabel('Your text').fill('Kopi & teh – 50%, Jum’at 😀')
+  await page.keyboard.press('Control+Enter')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  expect((await saved(page, 'PNG')).reads).toBe('Kopi & teh – 50%, Jum’at 😀')
+  expect((await saved(page, 'SVG')).reads).toBe('Kopi & teh – 50%, Jum’at 😀')
+})
+
+test('one code: version, size and error correction are those of the finished code', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Your text').fill('halo')
+  await page.getByLabel('Error correction').selectOption('L')
+  await page.getByText('More settings').click()
+  await page.getByLabel('Smallest version').fill('3')
+  await make(page).click()
+  // Version 3 has so much room for four letters that the library raises the correction to H.
+  await expect(page.locator('#facts dd')).toHaveText(['3', '29×29', 'H'])
+})
+
+test('one code: a changed form marks the picture as old, and it cannot be saved or copied', async ({ page }) => {
+  await page.goto('/')
+  const change = [
+    () => page.getByLabel('Your text').fill('new'),
+    () => page.getByLabel('Pixels per square').fill('5'),
+    () => page.getByLabel('Code colour').fill('#003366'),
+    () => page.getByLabel('Transparent background').check(),
+  ]
+  for (const step of change) {
+    await expect(verdict(page)).toHaveText('The code can be read')
+    await step()
+    await expect(verdict(page)).toHaveText('This code is old. Make a new one.')
+    for (const button of [save(page, 'PNG'), save(page, 'SVG'), copy(page)]) await expect(button).toBeDisabled()
+    await make(page).click()
+  }
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await expect(copy(page)).toBeEnabled()
+})
+
+test('one code: no text, wrong versions and a text that is too long give a reason and no picture', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  const refused = async (reason: string) => {
+    await make(page).click()
+    await expect(page.getByRole('alert')).toHaveText(reason)
+    await expect(page.locator('#picture')).toBeHidden()
+    await expect(save(page, 'PNG')).toBeDisabled()
+  }
+  await page.getByLabel('Your text').fill('  ')
+  await refused('Enter a text.')
+  await page.getByLabel('Your text').fill('x'.repeat(3000))
+  await refused('The text is too long for a QR code: 3000 bytes. Use a shorter text or less error correction.')
+  await page.getByLabel('Your text').fill('halo')
+  await page.getByText('More settings').click()
+  await page.getByLabel('Smallest version').fill('10')
+  await page.getByLabel('Largest version').fill('5')
+  await refused('The smallest version is larger than the largest one.')
+  await page.getByLabel('Largest version').fill('12')
+  await make(page).click()
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await expect(page.getByRole('alert')).toBeHidden()
+})
+
+test('versions outside 1 to 40 are refused, also when their settings are closed', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  const more = page.getByText('More settings')
+  for (const wrong of ['0', '41', '2.5', '']) {
+    await more.click()
+    await page.getByLabel('Largest version').fill(wrong)
+    await more.click()
+    await expect(page.getByLabel('Largest version')).toBeHidden()
+    await make(page).click()
+    await expect(page.getByLabel('Largest version')).toBeFocused()
+    await expect(save(page, 'PNG')).toBeDisabled()
+    await more.click()
+  }
+})
+
+test('Copy puts a picture on the clipboard that reads as the text', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await copy(page).click()
+  await expect(verdict(page)).toHaveText('The picture is copied')
+  const bytes = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    return [...new Uint8Array(await (await item.getType('image/png')).arrayBuffer())]
   })
+  expect((await open(page, new Uint8Array(bytes), 'image/png')).reads).toBe('https://github.com/muhammadghiffari')
+})
+
+test('a clipboard that is refused or missing is explained, and the download still works', async ({ page }) => {
+  await page.goto('/')
+  for (const clipboard of ['refused', 'missing']) {
+    await page.evaluate((kind) => {
+      const write = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: kind === 'refused' ? { write } : undefined })
+    }, clipboard)
+    await copy(page).click()
+    await expect(verdict(page)).toHaveText('This browser did not allow the copy. Download the PNG instead.')
+    expect((await saved(page, 'PNG')).reads).toBe('https://github.com/muhammadghiffari')
+    await make(page).click()
+    await expect(verdict(page)).toHaveText('The code can be read')
+  }
+})
+
+test('transparent: one code and a batch pass the check and have no background', async ({ page }) => {
+  await page.goto('/')
+  const transparent = page.getByLabel('Transparent background')
+  const warning = page.getByText('It cannot be read on a dark background')
+  await expect(warning).toBeHidden()
+  await transparent.check()
+  await expect(warning).toBeVisible()
+  await expect(transparent).toHaveAccessibleDescription(/cannot be read on a dark background/)
+  await expect(page.getByLabel('Background colour')).toBeDisabled()
+  await make(page).click()
+  await expect(verdict(page)).toHaveText('The code can be read')
+  for (const format of ['PNG', 'SVG'] as const) {
+    const { data, reads } = await saved(page, format)
+    expect(data[3]).toBe(0)
+    expect(reads).toBe('https://github.com/muhammadghiffari')
+  }
+
+  await page.getByRole('link', { name: 'Many codes' }).click()
+  for (const format of ['png', 'svg']) {
+    await page.getByLabel('Format').selectOption(format)
+    await start(page).click()
+    await expect(summary(page)).toHaveText('All 3 codes can be read')
+    const { data, reads } = await open(page, (await zip(page))[`menu.${format}`], format === 'png' ? 'image/png' : 'image/svg+xml')
+    expect(data[3]).toBe(0)
+    expect(reads).toBe('https://example.com/menu')
+  }
+
+  await transparent.uncheck()
+  await expect(warning).toBeHidden()
+  await expect(page.getByLabel('Background colour')).toBeEnabled()
+})
+
+test('transparent: a light code fails, because it is read on white', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Transparent background').check()
+  await page.getByLabel('Code colour').fill('#dddddd')
+  await make(page).click()
+  await expect(page.getByRole('alert')).toContainText('too alike')
+})
+
+test('Ctrl+Enter starts a batch but does not stop it', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 100 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await page.keyboard.press('Control+Enter')
+  await expect(page.locator('#codes li').nth(2)).toBeAttached()
+  await page.keyboard.press('Control+Enter')
+  await expect(summary(page)).toHaveText('All 100 codes can be read')
+})
+
+test('one code can be made while a batch runs', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 150 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await start(page).click()
+  await page.getByRole('link', { name: 'One code' }).click()
+  await page.getByLabel('Your text').fill('halo')
+  await make(page).click()
+  await expect(verdict(page)).toHaveText('The code can be read')
+  expect((await saved(page, 'PNG')).reads).toBe('halo')
+  await page.getByRole('link', { name: 'Many codes' }).click()
+  await expect(summary(page)).toHaveText('All 150 codes can be read')
+})

@@ -1,0 +1,170 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fill, start, summary, verdict, withBackground } from './tools'
+
+/** A strip beside the card, where only the background moves. */
+const strip = (page: Page) => page.screenshot({ clip: { x: 0, y: 150, width: 100, height: 700 } })
+
+async function moves(page: Page) {
+  const before = await strip(page)
+  await page.waitForTimeout(500)
+  return !before.equals(await strip(page))
+}
+
+/** Everything the browser complains about, also a file that the page's policy blocks. */
+function complaints(page: Page) {
+  const seen: string[] = []
+  page.on('console', (message) => message.type() === 'error' && seen.push(message.text()))
+  page.on('pageerror', (error) => seen.push(error.message))
+  return seen
+}
+
+const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+
+test.describe('background', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('it moves, stands still in a hidden tab and during a batch, and goes on after it', async ({ page }) => {
+    await withBackground(page)
+    await fill(page, 'name,text\n' + Array.from({ length: 500 }, (_, i) => `n${i},t${i}`).join('\n'))
+    await expect.poll(() => moves(page)).toBe(true)
+
+    await hide(page, true)
+    expect(await moves(page)).toBe(false)
+    await hide(page, false)
+    expect(await moves(page)).toBe(true)
+
+    await start(page).click()
+    await expect(page.locator('#codes li').first()).toBeAttached()
+    expect(await moves(page)).toBe(false)
+    await hide(page, true)
+    await hide(page, false)
+    expect(await moves(page)).toBe(false)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await expect(summary(page)).toContainText(/^Stopped after/)
+    expect(await moves(page)).toBe(true)
+  })
+
+  test('the page goes on when the graphics driver stops', async ({ page }) => {
+    const seen = complaints(page)
+    await withBackground(page)
+    await page.goto('/')
+    await expect.poll(() => moves(page)).toBe(true)
+    await page.evaluate(() => {
+      const context = document.querySelector<HTMLCanvasElement>('#background')!.getContext('webgl2')!
+      context.getExtension('WEBGL_lose_context')!.loseContext()
+    })
+    await expect(page.locator('#background')).toBeHidden()
+    await makesACode(page)
+    expect(seen).toEqual([])
+  })
+
+  for (const reason of ['reduced motion', 'no WebGL'])
+    test(`it is not even loaded with ${reason}`, async ({ page }) => {
+      const seen = complaints(page)
+      const files: string[] = []
+      page.on('request', (request) => files.push(request.url()))
+      await withBackground(page)
+      if (reason === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' })
+      else
+        await page.addInitScript(() => {
+          const original = HTMLCanvasElement.prototype.getContext as (type: string, options?: object) => RenderingContext | null
+          HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+            return type.startsWith('webgl') ? null : original.call(this, type, options)
+          } as typeof HTMLCanvasElement.prototype.getContext
+        })
+      await page.goto('/')
+      await makesACode(page)
+      await page.waitForLoadState('networkidle')
+      expect(files.join()).toContain('index-')
+      expect(files.join()).not.toContain('background')
+      expect(seen).toEqual([])
+    })
+})
+
+async function makesACode(page: Page) {
+  await page.getByLabel('Your text').fill('halo')
+  await page.getByRole('button', { name: 'Make code' }).click()
+  await expect(verdict(page)).toHaveText('The code can be read')
+}
+
+test('fonts and pictures come from the page itself, and its policy lets them in', async ({ page, baseURL }) => {
+  const seen = complaints(page)
+  const files: string[] = []
+  page.on('request', (request) => files.push(request.url()))
+  await withBackground(page)
+  await page.goto('/')
+  await expect.poll(() => files.join()).toContain('background')
+  await page.evaluate(() => document.fonts.ready)
+  const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => `${font.family.replaceAll('"', '')} ${font.weight}`))
+  expect(loaded.sort()).toEqual(['DM Mono 400', 'Syne 700', 'Syne 800'])
+  expect(await page.evaluate(() => ['400 16px "DM Mono"', '700 16px Syne', '800 16px Syne'].every((font) => document.fonts.check(font)))).toBe(true)
+  expect(files.filter((url) => !url.startsWith(baseURL!) && !url.startsWith(`blob:${baseURL}`))).toEqual([])
+  expect(seen).toEqual([])
+})
+
+for (const way of ['One code', 'Many codes'])
+  test(`${way}: from the top of the page to a downloaded file with the keyboard only`, async ({ page }) => {
+    await page.goto('/')
+    await expect(verdict(page)).toHaveText('The code can be read')
+    // Tab until the wanted control has the focus. Every stop on the way must show it.
+    const tabTo = async (role: 'link' | 'button', name: string) => {
+      const goal = page.getByRole(role, { name })
+      for (let stop = 0; stop < 30; stop++) {
+        await page.keyboard.press('Tab')
+        const outline = await page.evaluate(() => {
+          const at = document.activeElement!
+          const shown = [at, at.closest('label')].filter((element) => element !== null).map((element) => getComputedStyle(element))
+          return shown.some((style) => style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 && style.opacity !== '0')
+        })
+        expect(outline, `stop ${stop + 1} on the way to ${name}`).toBe(true)
+        if (await goal.evaluate((element) => element === document.activeElement)) return
+      }
+      throw new Error(`${name} cannot be reached`)
+    }
+    await tabTo('link', way)
+    await page.keyboard.press('Enter')
+    await tabTo('button', way === 'One code' ? 'Make code' : 'Make and check codes')
+    await page.keyboard.press('Enter')
+    await expect(way === 'One code' ? verdict(page) : summary(page)).toHaveText(/can be read$/)
+    await tabTo('button', way === 'One code' ? 'Download PNG' : 'Download 3 codes (ZIP)')
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+    expect(download.suggestedFilename()).toBe(way === 'One code' ? 'ghiffqr.png' : 'qr-codes.zip')
+  })
+
+for (const width of [390, 1440])
+  for (const way of ['one', 'many'])
+    test(`${way}: nothing sticks out at ${width} px and every control is 44 px high`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      if (way === 'one') {
+        await page.goto('/')
+        await page.getByLabel('Your text').fill('a-very-long-text-without-spaces'.repeat(20))
+        await page.getByRole('button', { name: 'Make code' }).click()
+        await expect(verdict(page)).toHaveText('The code can be read')
+      } else {
+        await fill(page, `name,text\n${'a-very-long-name-without-spaces'.repeat(3)},halo\nb,\nc,1\nd,2\ne,3\nf,4\ng,5`)
+        await start(page).click()
+        await expect(summary(page)).toHaveText('6 of 7 codes can be read')
+      }
+      await page.getByLabel('Transparent background').check()
+      await page.getByText('More settings').click()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      const low = await page.evaluate(() =>
+        [...document.querySelectorAll('a, button, input, select, textarea, summary')]
+          .map((control) => (control.matches('[type="checkbox"], [type="file"]') ? control.closest('label')! : control))
+          .filter((control) => control.checkVisibility() && control.getBoundingClientRect().height < 44)
+          .map((control) => `${control.textContent?.trim() || control.id}: ${control.getBoundingClientRect().height}`))
+      expect(low).toEqual([])
+    })
+
+test('the results have a heading, and the status is an element of its own', async ({ page }) => {
+  await page.goto('/#many')
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('No codes yet')
+  await page.getByRole('link', { name: 'One code' }).click()
+  await expect(page.getByRole('heading', { name: 'Preview' })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('The code can be read')
+})

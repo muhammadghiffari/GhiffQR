@@ -37,7 +37,8 @@ export function encode(text: string, level: Level, smallest = 1, largest = 40): 
     return qrcodegen.QrCode.encodeSegments(qrcodegen.QrSegment.makeSegments(text), LEVELS[level], smallest, largest)
   } catch (error) {
     if (!(error instanceof RangeError)) throw error
-    if (largest < 40) throw new Error(`The text does not fit into version ${largest}. Allow a larger version.`)
+    // The second encode fails with the message below when no version is large enough.
+    if (largest < 40 && encode(text, level, 40, 40)) throw new Error(`The text does not fit into version ${largest}. Allow a larger version.`)
     const bytes = new TextEncoder().encode(text).length
     throw new Error(`The text is too long for a QR code: ${bytes} bytes. Use a shorter text or less error correction.`)
   }
