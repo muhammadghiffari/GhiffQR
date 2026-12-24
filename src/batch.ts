@@ -12,12 +12,13 @@ export interface Row {
 
 export function readTable(csv: string): Row[] {
   const table = csv.replace(/^\uFEFF/, '')
-  const separator = /^\s*"?name"?\s*([,;\t])\s*"?text"?\s*(\r?\n|$)/i.exec(table)?.[1]
+  const firstLine = table.trimStart().slice(0, 100).split(/[\r\n]/, 1)[0]
+  const separator = /^"?name"? *([,;\t]) *"?text"? *$/i.exec(firstLine)?.[1]
   if (!separator) throw new Error('The first line must be name,text.')
   const filled = split(table, separator)
     .map((cells, index) => ({ cells, row: index + 1 }))
-    .slice(1)
     .filter(({ cells }) => cells.length > 1 || cells[0].trim() !== '')
+    .slice(1) // name,text
   if (filled.length === 0) throw new Error('There are no rows under the first line.')
   if (filled.length > MAX_ROWS) throw new Error(`The table has ${filled.length} rows. At most ${MAX_ROWS} are possible.`)
 
@@ -33,14 +34,14 @@ export function readTable(csv: string): Row[] {
   })
 }
 
-/** Cells of each row. A cell between quotes may hold separators, line breaks and doubled quotes. */
+/** Cells of each row. A cell between quotes may hold separators, line breaks and doubled quotes. Spaces around a cell do not count. */
 function split(table: string, separator: string): string[][] {
   const rows: string[][] = [[]]
-  const cell = new RegExp(`(?:"((?:[^"]|"")*)"|([^"${separator}\\r\\n][^${separator}\\r\\n]*|))(${separator}|\\r?\\n|\\r|$)`, 'y')
+  const cell = new RegExp(`(?: *"((?:[^"]|"")*)" *|(?! *")([^${separator}\\r\\n]*))(${separator}|\\r?\\n|\\r|$)`, 'y')
   while (true) {
     const found = cell.exec(table)
     if (!found) throw new Error(`The quotes in row ${rows.length} are not right. A quote inside a text is written twice: "".`)
-    rows[rows.length - 1].push(found[1]?.replaceAll('""', '"') ?? found[2])
+    rows[rows.length - 1].push(found[1]?.replaceAll('""', '"') ?? found[2].trim())
     if (cell.lastIndex === table.length && found[3] !== separator) return rows
     if (found[3] !== separator) rows.push([])
   }

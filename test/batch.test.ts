@@ -54,3 +54,18 @@ test('a file that is not such a table says what is wrong', () => {
   expect(() => readTable('name,text')).toThrow('no rows')
   expect(() => readTable('name,text\na,"b\nc,d')).toThrow('row 2')
 })
+
+test('empty lines above the first line do not turn it into a code', () => {
+  expect(readTable('\n \nname,text\na,1')).toEqual([{ row: 4, name: 'a', text: '1' }])
+})
+
+test('spaces around a cell are not part of the code, spaces between quotes are', () => {
+  expect(readTable('name, text\nmenu, https://example.com \nhi, "Halo"\nkeep," a "').map((row) => row.text))
+    .toEqual(['https://example.com', 'Halo', ' a '])
+})
+
+test('a strange first line does not freeze the reader', () => {
+  const begin = performance.now()
+  expect(() => readTable('name' + '\t'.repeat(60_000) + 'x')).toThrow('name,text')
+  expect(performance.now() - begin).toBeLessThan(500)
+})

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 
 /** No connection, no script or style from elsewhere. Only in the build: the dev server needs a connection to reload. */
-const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; " +
+const policy = "default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' blob:; " +
   "base-uri 'none'; form-action 'none'"
 
 const finish: Plugin = {

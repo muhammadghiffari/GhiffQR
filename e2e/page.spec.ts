@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import jsQR from 'jsqr'
+import { encode, pixels } from '../src/code'
 
 const start = (page: Page) => page.getByRole('button', { name: 'Make and check codes' })
 const summary = (page: Page) => page.locator('#summary')
@@ -88,6 +90,69 @@ test('a long run can be stopped and what is ready can be downloaded', async ({ p
   await expect(summary(page)).toContainText(/^Stopped after \d+ of 300/)
   await expect(start(page)).toBeVisible()
   expect(Object.keys(await zip(page)).length).toBeGreaterThanOrEqual(5)
+})
+
+test('every file in the ZIP says what its row says, with the chosen settings', async ({ page }) => {
+  const rows = { satu: 'https://example.com/1', dua: 'Kopi dua', tiga: '3' }
+  await fill(page, ['name,text', ...Object.entries(rows).map((row) => row.join())].join('\n'))
+  await page.getByLabel('Pixels per square').fill('5')
+  await page.getByLabel('Error correction').selectOption('H')
+  await page.getByLabel('Code', { exact: true }).fill('#003366')
+  await page.getByLabel('Background').fill('#ffeecc')
+  await start(page).click()
+  await expect(summary(page)).toHaveText('All 3 codes can be read')
+  const files = await zip(page)
+  for (const [name, text] of Object.entries(rows)) {
+    const { data, width, height } = await page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return { data: [...context.getImageData(0, 0, image.width, image.height).data], width: image.width, height: image.height }
+    }, [...files[`${name}.png`]])
+    expect(jsQR(new Uint8ClampedArray(data), width, height)?.data).toBe(text)
+    expect(data.slice(0, 3)).toEqual([0xff, 0xee, 0xcc])
+    expect(width).toBe(pixels(encode(text, 'H'), { scale: 5, dark: '#003366', light: '#ffeecc' }).width)
+  }
+})
+
+test('a double click on Stop does not start a second run', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 60 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await start(page).click()
+  await expect(page.locator('#codes li').nth(4)).toBeAttached()
+  await page.getByRole('button', { name: 'Stop' }).dblclick()
+  await expect(summary(page)).toContainText(/^Stopped after \d+ of 60/)
+  await page.waitForTimeout(700)
+  const count = Number(/after (\d+) of/.exec((await summary(page).textContent())!)![1])
+  expect(count).toBeLessThan(60)
+  await expect(page.locator('#codes li')).toHaveCount(count)
+  await expect(page.getByRole('button', { name: `Download ${count} codes (ZIP)` })).toBeVisible()
+})
+
+test('Stop also works while a setting is not valid', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 200 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await start(page).click()
+  await page.getByLabel('Pixels per square').fill('1')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(summary(page)).toContainText(/^Stopped after \d+ of 200/)
+})
+
+test('neither the page nor its worker can open a connection', async ({ page, baseURL }) => {
+  await page.goto('/')
+  const reach = (url: string) => fetch(url).then(() => 'connected', () => 'blocked')
+  expect(await page.evaluate(reach, baseURL!)).toBe('blocked')
+  expect(await page.workers()[0].evaluate(reach, baseURL!)).toBe('blocked')
+})
+
+test('codes of the last table are gone when a new table is refused', async ({ page }) => {
+  await fill(page, 'name,text\na,1')
+  await start(page).click()
+  await expect(summary(page)).toHaveText('The code can be read')
+  await page.getByLabel('Your table').fill('wrong')
+  await start(page).click()
+  await expect(page.getByRole('alert')).toHaveText('The first line must be name,text.')
+  await expect(page.getByRole('button', { name: /^Download/ })).toBeHidden()
+  await expect(page.locator('#codes li')).toHaveCount(0)
+  await expect(summary(page)).toHaveText('No codes yet')
 })
 
 for (const width of [390, 1440])

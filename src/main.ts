@@ -1,6 +1,7 @@
 import { readTable, type Row } from './batch'
 import type { Level, Picture } from './code'
 import type { Jobs, Settings } from './worker'
+import CheckWorker from './worker?worker&inline'
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const table = get<HTMLTextAreaElement>('table')
@@ -15,7 +16,8 @@ const MAX_FILE = 5_000_000
 
 // --- The worker, as functions that return promises ---
 
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+// Part of the page and not a file of its own: only then does the page's policy (no connections) hold for it too.
+const worker = new CheckWorker()
 const waiting = new Map<number, { resolve: (output: never) => void; reject: (error: Error) => void }>()
 let last = 0
 
@@ -46,12 +48,14 @@ interface Done {
 
 let done: Done[] = []
 let addresses: string[] = []
-let running = false
+let state: 'idle' | 'running' | 'stopping' = 'idle'
+let stoppedAt = -Infinity
 
 async function run(rows: Row[], settings: Settings) {
   clear()
-  running = true
+  state = 'running'
   start.textContent = 'Stop'
+  start.formNoValidate = true // Stop must work whatever the settings say
   summary.textContent = `Checking ${rows.length === 1 ? '1 code' : `${rows.length} codes`}` // read aloud once, not for every code
   progress.value = 0
   progress.max = rows.length
@@ -65,7 +69,7 @@ async function run(rows: Row[], settings: Settings) {
       showFailure(row, problem)
     }
     progress.value = ++count
-    if (!running) break
+    if (state !== 'running') break
   }
   const stopped = count < rows.length ? `Stopped after ${count} of ${rows.length}. ` : ''
   summary.textContent = failures === 0
@@ -74,8 +78,9 @@ async function run(rows: Row[], settings: Settings) {
   progress.hidden = true
   download.hidden = done.length === 0
   download.textContent = `Download ${done.length === 1 ? '1 code' : `${done.length} codes`} (ZIP)`
-  running = false
+  state = 'idle'
   start.textContent = 'Make and check codes'
+  start.formNoValidate = false
 }
 
 /** Makes the file, opens that file as a picture, and has the picture read. Returns what is wrong, or null. */
@@ -140,10 +145,13 @@ function say(error: unknown) {
 
 get('form').addEventListener('submit', (event) => {
   event.preventDefault()
-  if (running) {
-    running = false
+  if (state === 'running') {
+    state = 'stopping'
+    stoppedAt = performance.now()
     return
   }
+  // The second click of a double click on Stop must not start a new run.
+  if (state === 'stopping' || performance.now() - stoppedAt < 500) return
   get('error').textContent = ''
   const value = (id: string) => get<HTMLInputElement>(id).value
   try {
@@ -155,6 +163,8 @@ get('form').addEventListener('submit', (event) => {
       light: value('light'),
     })
   } catch (error) {
+    clear() // codes of an older table must not look like the answer to this one
+    summary.textContent = 'No codes yet'
     say(error)
   }
 })

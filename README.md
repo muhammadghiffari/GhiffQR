@@ -27,7 +27,7 @@ A code passes when jsQR finds it in the picture, it reads exactly as your text, 
 It does not replace a test with a real phone on the real print. Paper, light, distance and dirt are not part of the check.
 
 ## Run it yourself
-You need Node.js 22 or newer.
+You need Node.js 22.12 or newer.
 
 ```bash
 npm ci
