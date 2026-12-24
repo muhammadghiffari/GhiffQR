@@ -69,3 +69,5 @@ Four codes of version 40 at 20 pixels, in Edge, three runs each, with other work
 ## 2026-12-25: full-width page
 
 Full width, GSAP, Motion button, the last code as 3D blocks. `BROWSER_CHANNEL=msedge npx playwright test --workers=2` → all passed in Edge, the 500-code test among them (limit 200 ms). GSAP adds 70 kB to the first load.
+
+From a fresh clone on Linux (WSL, Node 22, Chromium) at `ddd646f`, with the steps of the CI file: `npm ci`, `npm test` → 50 passed, `npm run e2e` → 59 passed. This replaces the earlier final check.
