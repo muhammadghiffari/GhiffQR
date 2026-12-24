@@ -34,7 +34,7 @@ export function startBackground(canvas: HTMLCanvasElement): { pause(): void; res
 
   // The last code as blocks. Its front is the brightest side, so that the depth can be seen without a lamp.
   const block = new BoxGeometry(0.94, 0.94, 1)
-  block.setAttribute('color', new BufferAttribute(Float32Array.from({ length: 72 }, (_, at) => [0.3, 0.15, 0.4, 0.15, 0.55, 0.1][Math.floor(at / 12)]), 3))
+  block.setAttribute('color', new BufferAttribute(Float32Array.from({ length: 72 }, (_, at) => [0.3, 0.15, 0.35, 0.15, 0.45, 0.1][Math.floor(at / 12)]), 3))
   const material = new MeshBasicMaterial({ vertexColors: true })
   const tower = new Group()
   scene.add(tower)
@@ -90,7 +90,7 @@ export function startBackground(canvas: HTMLCanvasElement): { pause(): void; res
     const wide = 34.6 * camera.aspect // what the camera sees at the distance of the blocks
     const size = Math.min(wide * 0.42, 22) * (wide < 30 ? 1.3 : 1)
     tower.scale.set(size, size, size * 1.4)
-    tower.position.set(wide / 2 - size * 0.62, wide < 30 ? 8 : 17.3 - size * 0.42, 0) // beside the headline
+    tower.position.set(wide / 2 - size * 0.62, wide < 30 ? 8 : 17.3 - size * 0.42, 0) // at the top right, partly behind the headline
     if (!frame) tower.rotation.set(-0.75, 0.3, 0.45)
     camera.updateProjectionMatrix()
     renderer.setSize(innerWidth, innerHeight)

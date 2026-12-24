@@ -25,7 +25,7 @@ npm run dev
 
 Buka alamat yang muncul di terminal, lalu tekan **Motion** di kanan atas bila gambarnya diam (animasi Windows di laptopmu mati). Cek: apakah tampilannya sudah sesuai seleramu, dan apakah latar 3D bergerak lancar. Berhenti dengan Ctrl+C.
 
-Latar 3D tidak muncul kalau animasi Windows dimatikan, atau kalau tidak ada kartu grafis untuk WebGL. Itu bukan kesalahan.
+Kalau animasi Windows dimatikan, latar 3D diam sampai **Motion** ditekan. Kalau tidak ada kartu grafis untuk WebGL, latarnya tidak muncul. Itu bukan kesalahan.
 
 ## 4. Push dan merge (10 menit)
 Alamat push di salinan ini sengaja dimatikan. Nyalakan lagi, lalu push:

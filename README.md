@@ -69,4 +69,4 @@ npm run e2e        # the finished page in a browser, with 500 codes
 This repository began as a copy of Project Nayuki's, so its history holds their commits. The versions of the library in other languages are in [their repository](https://github.com/nayuki/QR-Code-generator).
 
 ## Licence
-MIT, see [`LICENSE`](LICENSE). It names Project Nayuki for the library and Muhammad Ghiffari for the rest. The page also uses jsQR (Apache 2.0), fflate (MIT), three.js (MIT), GSAP ([its own free licence](https://gsap.com/standard-license), not MIT) and the fonts Syne and DM Mono (OFL 1.1). Their licence texts are in `licenses.txt` of the built page. Version 2 was made with the help of Claude Code.
+MIT, see [`LICENSE`](LICENSE). It names Project Nayuki for the library and Muhammad Ghiffari for the rest. The page also uses jsQR (Apache 2.0), fflate (MIT), three.js (MIT), GSAP ([its own free licence](https://gsap.com/standard-license), not MIT) and the fonts Syne and DM Mono (OFL 1.1). Their licence texts are in `licenses.txt` of the built page (for GSAP: its notice and a link). Version 2 was made with the help of Claude Code.

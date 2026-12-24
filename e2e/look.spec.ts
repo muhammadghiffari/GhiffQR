@@ -3,18 +3,19 @@ import { fill, start, summary, verdict, withBackground } from './tools'
 
 /** The background alone: results and footer move while a batch runs. */
 async function moves(page: Page) {
-  const only = (on: boolean) => page.evaluate((on) => {
-    const sheet = new CSSStyleSheet()
-    sheet.replaceSync('header, .hero, main, footer { opacity: 0 !important }')
-    document.adoptedStyleSheets = on ? [sheet] : []
-  }, on)
-  await only(true)
+  await alone(page, true)
   const before = await page.screenshot()
   await page.waitForTimeout(500)
   const after = await page.screenshot()
-  await only(false)
+  await alone(page, false)
   return !before.equals(after)
 }
+
+const alone = (page: Page, on: boolean) => page.evaluate((on) => {
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync('header, .hero, main, footer { opacity: 0 !important }')
+  document.adoptedStyleSheets = on ? [sheet] : []
+}, on)
 
 /** Everything the browser complains about, also a file that the page's policy blocks. */
 function complaints(page: Page) {
@@ -81,14 +82,23 @@ test.describe('background', () => {
     })
     await expect.poll(drawn).toBe(true)
     expect(await moves(page)).toBe(false)
+    await alone(page, true)
+    const still = await page.screenshot()
     const colours = await page.evaluate(async (shot) => {
       const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (char) => char.charCodeAt(0))]))
       const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
       context.drawImage(image, 0, 0)
       const { data } = context.getImageData(0, 0, image.width, image.height)
       return data.filter((value, at) => at % 4 === 1 && value > 60).length
-    }, (await page.screenshot({ clip: { x: 1340, y: 150, width: 100, height: 700 } })).toString('base64'))
-    expect(colours).toBeGreaterThan(0) // the points are there
+    }, still.toString('base64'))
+    expect(colours).toBeGreaterThan(10_000) // the blocks of the code, the points alone have far fewer
+    await alone(page, false)
+    await page.getByLabel('Your text').fill('another text')
+    await page.getByRole('button', { name: 'Make code' }).click()
+    await expect(verdict(page)).toHaveText('The code can be read')
+    await alone(page, true)
+    await expect.poll(async () => still.equals(await page.screenshot())).toBe(false) // the new code took its place
+    await alone(page, false)
 
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
@@ -193,6 +203,18 @@ test('small text outside the card keeps a contrast of 4.5 when a dot passes behi
     }).filter(({ lowest }) => lowest < 4.5)
   }, { shot, texts })
   expect(weak).toEqual([])
+})
+
+test('an error that comes during the entrance stays visible', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await page.getByLabel('Your text').fill('')
+  await page.goto('/icon.svg')
+  await page.goBack()
+  const error = page.locator('#text-error')
+  await expect(error).toHaveText('Enter a text.')
+  await page.waitForTimeout(1500)
+  await expect(error).toHaveCSS('opacity', '1')
 })
 
 for (const width of [390, 1440, 2560])

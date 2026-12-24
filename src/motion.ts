@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const frame = document.getElementById('frame')!
 let chosen: string | null = null
 try {
-  chosen = localStorage.getItem('motion')
+  chosen = localStorage.getItem('ghiffqr-motion')
 } catch {
   // A browser that blocks storage: the choice then holds until the page is closed.
 }
@@ -28,7 +28,7 @@ export function watchMotion(button: HTMLButtonElement, changed: () => void) {
   button.addEventListener('click', () => {
     chosen = moving() ? 'off' : 'on'
     try {
-      localStorage.setItem('motion', chosen)
+      localStorage.setItem('ghiffqr-motion', chosen)
     } catch {
       // See above.
     }
@@ -42,7 +42,7 @@ export function enter() {
   if (!moving()) return
   gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform,opacity' } })
     .from('h1', { yPercent: 45, opacity: 0, duration: 0.8 })
-    .from('form > :not(.primary), .output > :not(#frame)', { y: 28, opacity: 0, duration: 0.5, stagger: 0.03 }, 0.15)
+    .from('form > :not(.primary, .error), .output > :not(#frame, #summary)', { y: 28, opacity: 0, duration: 0.5, stagger: 0.03 }, 0.15)
 }
 
 /** The other way to work slides in from its own side. */

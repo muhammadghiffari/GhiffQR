@@ -48,7 +48,7 @@ header > a:hover, #motion:hover { color: var(--text); }
 h1 { font: 800 clamp(2.4rem, 5vw, 9rem)/1.05 Syne, sans-serif; letter-spacing: -0.04em; text-wrap: balance; }
 h1 span {
   padding-bottom: 0.1em; color: transparent;
-  background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)) 0 50% / 200%;
+  background: linear-gradient(90deg, var(--accent), #a48fff, var(--accent3)) 0 50% / 200%;
   -webkit-background-clip: text; background-clip: text;
 }
 .hero p { font-size: 0.95rem; color: var(--muted); }
@@ -213,4 +213,7 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 @keyframes scan { 10%, 90% { opacity: 1; } to { top: 100%; opacity: 0; } }
 
 /* Windows contrast themes take the colours of the switch away. */
-@media (forced-colors: active) { .switch input { appearance: auto; } }
+@media (forced-colors: active) {
+  .switch input { appearance: auto; }
+  #motion[aria-pressed="true"]::before { background: Highlight; }
+}
