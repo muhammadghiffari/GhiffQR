@@ -12,6 +12,7 @@
   --line: rgba(255, 255, 255, 0.09);
   --edge: #5f6a86; /* the border of a control: 3 to 1 against the card */
   --field: rgba(255, 255, 255, 0.04);
+  --calm: rgba(5, 8, 16, 0.88);
   --squares: repeating-conic-gradient(#d5d9e4 0 25%, #fff 0 50%) 0 0 / 14px 14px;
   color-scheme: dark;
   font: 16px/1.6 'DM Mono', ui-monospace, Consolas, monospace;
@@ -42,7 +43,8 @@ header { width: 100%; max-width: var(--width); display: flex; justify-content: s
 header a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 0.85rem; color: var(--muted); }
 header a:hover { color: var(--text); }
 
-.logo p, header a, .hero p, footer { text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); } /* a passing dot must not make small text hard to read */
+/* A passing dot must not make small text hard to read. */
+.logo p, header a, .hero p, footer, #news:not(:empty) { background: var(--calm); box-shadow: 0 0 8px 6px var(--calm); border-radius: 8px; }
 
 .hero { margin: 2.75rem 0 2rem; text-align: center; }
 h1 { font: 800 clamp(2.25rem, 6vw, 4.25rem)/1.05 Syne, sans-serif; letter-spacing: -0.04em; text-wrap: balance; }
@@ -51,9 +53,11 @@ h1 span {
   background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)) 0 50% / 200%;
   -webkit-background-clip: text; background-clip: text;
 }
-.hero p { margin-top: 0.75rem; font-size: 0.95rem; color: var(--muted); text-wrap: balance; }
+.hero p { width: fit-content; margin: 0.75rem auto 0; font-size: 0.95rem; color: var(--muted); text-wrap: balance; }
 
-nav { display: flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: rgba(10, 14, 30, 0.65); }
+nav { display: flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: var(--calm); }
+#news { font-size: 0.9rem; }
+#news:not(:empty) { margin-bottom: 1.5rem; }
 nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 12px; font-size: 0.9rem; color: var(--muted); text-decoration: none; }
 nav a:hover { color: var(--text); }
 nav a[aria-current="true"] { color: var(--accent); background: rgba(0, 245, 196, 0.12); box-shadow: inset 0 0 0 1px rgba(0, 245, 196, 0.45); }
@@ -128,7 +132,7 @@ details[open] summary { margin-bottom: 1.1rem; }
 }
 #frame p { padding: 1.25rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
 #frame:has(img:not([hidden])) p { display: none; }
-#picture { width: calc(100% - 40px); height: auto; border-radius: 6px; background: var(--squares); }
+#picture { width: calc(100% - 40px); height: auto; border-radius: 6px; background: var(--squares); image-rendering: pixelated; }
 #frame.old img { opacity: 0.25; transition: opacity 0.2s 0.15s; }
 #frame.made::before, #frame.made::after { content: ''; position: absolute; width: 20px; height: 20px; border: solid var(--accent); }
 #frame.made::before { top: 8px; left: 8px; border-width: 2px 0 0 2px; }

@@ -11,12 +11,14 @@ const start = get<HTMLButtonElement>('start')
 const download = get<HTMLButtonElement>('download')
 const progress = get<HTMLProgressElement>('progress')
 const summary = get('summary')
+const news = get('news')
 const failed = get('failed')
 const codes = get('codes')
 const picture = get<HTMLImageElement>('picture')
 const [savePng, saveSvg, copy] = document.querySelectorAll<HTMLButtonElement>('.actions button')
 
 const MAX_FILE = 5_000_000
+const BROKEN = 'This browser cannot run the check.'
 
 // --- The worker, as functions that return promises ---
 
@@ -24,6 +26,7 @@ const MAX_FILE = 5_000_000
 const worker = new CheckWorker()
 const waiting = new Map<number, { resolve: (output: never) => void; reject: (error: Error) => void }>()
 let last = 0
+let broken = false
 
 worker.onmessage = ({ data: { id, output, error } }) => {
   const call = waiting.get(id)!
@@ -32,12 +35,14 @@ worker.onmessage = ({ data: { id, output, error } }) => {
   else call.reject(new Error(error))
 }
 worker.onerror = () => {
-  for (const call of waiting.values()) call.reject(new Error('This browser cannot run the check.'))
+  broken = true
+  for (const call of waiting.values()) call.reject(new Error(BROKEN))
   waiting.clear()
 }
 
 function ask<J extends keyof Jobs>(job: J, ...input: Parameters<Jobs[J]>): ReturnType<Jobs[J]> {
   return new Promise((resolve, reject) => {
+    if (broken) throw new Error(BROKEN) // it would never answer
     waiting.set(++last, { resolve, reject })
     worker.postMessage({ id: last, job, input })
   }) as ReturnType<Jobs[J]>
@@ -99,7 +104,8 @@ let latest = 0
 
 /** Only a picture that belongs to the form as it is now can be saved or copied. */
 function tell(verdict: string, ready: boolean) {
-  get('verdict').textContent = verdict
+  const line = get('verdict')
+  if (line.textContent !== verdict) line.textContent = verdict // a screen reader reads every write aloud
   get('frame').classList.toggle('old', !ready)
   for (const button of [savePng, saveSvg, copy]) button.disabled = !ready
 }
@@ -162,9 +168,19 @@ copy.addEventListener('click', async () => {
 let done: { name: string; blob: Blob }[] = []
 let state: 'idle' | 'running' | 'stopping' = 'idle'
 let stoppedAt = -Infinity
+/** How the last batch ended. Empty without one. */
+let outcome = ''
+/** The table or a setting is not as it was when the last batch started. */
+let changed = false
+
+function sumUp() {
+  const text = outcome && changed ? `${outcome}. Made before the last change.` : outcome || 'No codes yet'
+  if (summary.textContent !== text) summary.textContent = text
+}
 
 async function run(rows: Row[], settings: Settings) {
   clear()
+  changed = false
   state = 'running'
   work(1)
   nameButton()
@@ -189,9 +205,11 @@ async function run(rows: Row[], settings: Settings) {
     if (state !== 'running') break
   }
   const stopped = count < rows.length ? `Stopped after ${count} of ${rows.length}. ` : ''
-  summary.textContent = failures === 0
+  outcome = failures === 0
     ? `${stopped}${count === 1 ? 'The code' : `All ${count} codes`} can be read`
     : `${stopped}${done.length} of ${count} codes can be read`
+  sumUp()
+  if (!many()) news.textContent = `Many codes: ${outcome}`
   progress.hidden = true
   download.hidden = done.length === 0
   download.textContent = `Download ${done.length === 1 ? '1 code' : `${done.length} codes`} (ZIP)`
@@ -203,6 +221,8 @@ async function run(rows: Row[], settings: Settings) {
 function clear() {
   for (const link of codes.querySelectorAll('a')) URL.revokeObjectURL(link.href)
   done = []
+  outcome = ''
+  news.textContent = ''
   codes.replaceChildren()
   failed.hidden = true
   failed.querySelector('tbody')!.replaceChildren()
@@ -243,7 +263,7 @@ function startOrStop() {
     void run(readTable(table.value), settings(get<HTMLSelectElement>('format').value as Settings['format']))
   } catch (error) {
     clear() // codes of an older table must not look like the answer to this one
-    summary.textContent = 'No codes yet'
+    sumUp()
     say(error)
   }
 }
@@ -256,6 +276,7 @@ get('file').addEventListener('change', async (event) => {
   try {
     if (file.size > MAX_FILE) throw new Error('The file is larger than 5 MB.')
     table.value = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    table.dispatchEvent(new Event('input', { bubbles: true })) // the same as typing it in
   } catch (error) {
     say(error instanceof TypeError ? 'The file is not in UTF-8. In Excel, save it as “CSV UTF-8”.' : error)
   }
@@ -284,6 +305,7 @@ function nameButton() {
 
 function openWay() {
   document.body.dataset.way = many() ? 'many' : 'one'
+  if (many()) news.textContent = ''
   for (const link of document.querySelectorAll('nav a'))
     link.setAttribute('aria-current', String(link.getAttribute('href') === (many() ? '#many' : '#one')))
   nameButton()
@@ -307,7 +329,13 @@ form.addEventListener('keydown', (event) => {
 })
 
 form.addEventListener('input', (event) => {
-  if ((event.target as HTMLElement).closest('.many')) return
+  const field = event.target as HTMLElement
+  if (field.id === 'file') return // the table says when it has changed
+  if (!field.closest('.one')) {
+    changed = true
+    if (state === 'idle') sumUp()
+  }
+  if (field.closest('.many')) return
   latest++
   tell(picture.hidden ? 'No code' : 'This code is old. Make a new one.', false)
 })
@@ -320,7 +348,6 @@ form.addEventListener('invalid', (event) => {
 
 transparent.addEventListener('change', setTransparent)
 addEventListener('hashchange', openWay)
-setTransparent() // a browser can bring back the form of the last visit
 openWay()
 
 // --- The background ---
@@ -337,12 +364,20 @@ function work(change: number) {
 
 document.addEventListener('visibilitychange', () => work(0))
 
-await makeOne()
+// After Back a browser fills in the form of the last visit without an event, now and then even after "load".
+await new Promise((shown) => addEventListener('pageshow', shown, { once: true }))
+setTransparent()
+if (form.reportValidity()) await makeOne()
+else tell('No code', false)
 
 const canvas = get<HTMLCanvasElement>('background')
 // three draws in the context that is asked for here.
 const context = { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true }
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches && canvas.getContext('webgl2', context)) {
-  background = (await import('./background')).startBackground(canvas)
-  work(0)
+  try {
+    background = (await import('./background')).startBackground(canvas)
+    work(0)
+  } catch {
+    // The background is only decoration: without its file the page is complete.
+  }
 }

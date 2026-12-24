@@ -70,7 +70,6 @@ test('500 codes: the page stays responsive, nothing leaves it, all of them arriv
   await start(page).click()
   await expect(summary(page)).toHaveText('All 500 codes can be read', { timeout: 200_000 })
   const longest = await page.evaluate(() => Math.max(...(window as unknown as { longest: number[] }).longest))
-  console.log(`longest block of the page: ${Math.round(longest)} ms`)
   expect(longest).toBeLessThan(200)
   expect(Object.keys(await zip(page))).toHaveLength(500)
   expect(requests.filter((url) => !url.startsWith(baseURL!) && !url.startsWith(`blob:${baseURL}`))).toEqual([])
@@ -321,4 +320,145 @@ test('one code can be made while a batch runs', async ({ page }) => {
   expect((await saved(page, 'PNG')).reads).toBe('halo')
   await page.getByRole('link', { name: 'Many codes' }).click()
   await expect(summary(page)).toHaveText('All 150 codes can be read')
+})
+
+test('Back: picture, facts, warning and files belong to the form that the browser brings back', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await page.getByLabel('Your text').fill('my own text')
+  await page.getByLabel('Transparent background').check()
+  await page.getByText('More settings').click()
+  await page.getByLabel('Smallest version').fill('5')
+  await page.goto('/licenses.txt')
+  await page.goBack()
+  await expect(page.getByLabel('Your text')).toHaveValue('my own text')
+  await expect(page.getByLabel('Smallest version')).toHaveValue('5')
+  await expect(page.locator('#facts dd').first()).toHaveText('5')
+  await expect(page.locator('#picture')).toHaveAttribute('alt', 'QR code: my own text')
+  await expect(page.getByText('It cannot be read on a dark background')).toBeVisible()
+  await expect(page.getByLabel('Background colour')).toBeDisabled()
+  for (const format of ['PNG', 'SVG'] as const) {
+    const { data, reads } = await saved(page, format)
+    expect(reads).toBe('my own text')
+    expect(data[3]).toBe(0)
+  }
+})
+
+test('Back: the form may come back as late as between load and pageshow', async ({ page }) => {
+  // Edge does this in about one of three tries. Here it happens every time.
+  await page.addInitScript(() => addEventListener('pageshow', () => {
+    document.querySelector<HTMLTextAreaElement>('#text')!.value = 'came back late'
+  }))
+  await page.goto('/')
+  await expect(page.locator('#picture')).toHaveAttribute('alt', 'QR code: came back late')
+})
+
+test('Back: a wrong number that comes back gives no code, and a batch does not start by itself', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await page.getByText('More settings').click()
+  await page.getByLabel('Largest version').fill('41')
+  await page.goto('/licenses.txt')
+  await page.goBack()
+  await expect(page.getByLabel('Largest version')).toBeFocused()
+  await expect(page.getByLabel('Largest version')).toHaveValue('41')
+  await expect(verdict(page)).toHaveText('No code')
+  await expect(save(page, 'PNG')).toBeDisabled()
+
+  await fill(page, 'name,text\na,1')
+  await page.getByLabel('Largest version').fill('40')
+  await page.goto('/licenses.txt')
+  await page.goBack()
+  await expect(page.locator('#picture')).toHaveAttribute('alt', /^QR code/)
+  await expect(summary(page)).toHaveText('No codes yet')
+})
+
+test('typing changes the status once, not with every letter', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  await page.evaluate(() => {
+    const count = window as unknown as { writes: number }
+    count.writes = 0
+    new MutationObserver((list) => (count.writes += list.length)).observe(document.querySelector('#verdict')!, { childList: true, characterData: true, subtree: true })
+  })
+  await page.getByLabel('Your text').pressSequentially('twenty letters again')
+  await expect(verdict(page)).toHaveText('This code is old. Make a new one.')
+  expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1)
+})
+
+test('an answer that comes after a change is dropped, a good one and a bad one', async ({ page }) => {
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  for (const text of ['late', 'x'.repeat(3000)]) {
+    await page.getByLabel('Your text').fill(text)
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>('#start')!.click()
+      document.querySelector('#text')!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await page.waitForTimeout(1000)
+    await expect(verdict(page)).toHaveText('This code is old. Make a new one.')
+    await expect(page.locator('#picture')).toHaveAttribute('alt', 'QR code: https://github.com/muhammadghiffari')
+    await expect(page.getByRole('alert')).toBeHidden()
+    await expect(save(page, 'PNG')).toBeDisabled()
+  }
+})
+
+test('a worker that cannot start is explained at every try', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Original = Worker
+    window.Worker = class extends Original {
+      constructor() {
+        super('/blocked.js')
+      }
+    }
+  })
+  await page.goto('/')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(page.getByRole('alert')).toHaveText('This browser cannot run the check.')
+    await expect(verdict(page)).toHaveText('No code')
+    await make(page).click()
+  }
+})
+
+test('codes from before a change stay, and the status says so', async ({ page }) => {
+  await fill(page, 'name,text\na,1\nb,')
+  await start(page).click()
+  await expect(summary(page)).toHaveText('1 of 2 codes can be read')
+  const old = '1 of 2 codes can be read. Made before the last change.'
+  const change = [
+    () => page.getByLabel('Your table').fill('name,text\na,1\nc,'),
+    () => page.getByLabel('Format').selectOption('svg'),
+    () => page.getByLabel('Code colour').fill('#003366'),
+    () => page.getByLabel('Open a CSV file').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('name,text\na,1\nd,') }),
+  ]
+  for (const step of change) {
+    await step()
+    await expect(summary(page)).toHaveText(old)
+    expect(Object.keys(await zip(page))).toHaveLength(1)
+    await start(page).click()
+    await expect(summary(page)).toHaveText('1 of 2 codes can be read')
+  }
+  // The text for one code has nothing to do with the table.
+  await page.getByRole('link', { name: 'One code' }).click()
+  await page.getByLabel('Your text').fill('other')
+  await page.getByRole('link', { name: 'Many codes' }).click()
+  await expect(summary(page)).toHaveText('1 of 2 codes can be read')
+})
+
+test('a change while a batch runs is mentioned when it ends', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 60 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await start(page).click()
+  await page.getByLabel('Pixels per square').fill('5')
+  await expect(summary(page)).toHaveText('All 60 codes can be read. Made before the last change.')
+})
+
+test('a batch that ends while one code is open is announced there', async ({ page }) => {
+  await fill(page, 'name,text\n' + Array.from({ length: 60 }, (_, i) => `n${i},t${i}`).join('\n'))
+  await start(page).click()
+  await page.getByRole('link', { name: 'One code' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Many codes: All 60 codes can be read' })).toBeVisible()
+  await page.getByRole('link', { name: 'Many codes' }).click()
+  await expect(page.getByRole('status')).toHaveText('All 60 codes can be read')
+  await page.getByRole('link', { name: 'One code' }).click()
+  await expect(page.getByText('Many codes: All')).toBeHidden()
 })

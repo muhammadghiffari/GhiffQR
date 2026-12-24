@@ -85,6 +85,83 @@ test.describe('background', () => {
     })
 })
 
+test('the page goes on when the file of the background does not load', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await withBackground(page)
+  await page.route('**/background-*.js', (route) => route.abort())
+  const [failure] = await Promise.all([page.waitForEvent('requestfailed'), page.goto('/')])
+  expect(failure.url()).toContain('background-')
+  await makesACode(page)
+  expect(errors).toEqual([])
+})
+
+test('no background when WebGL would run on the processor', async ({ playwright, channel, baseURL }) => {
+  const browser = await playwright.chromium.launch({ channel, args: ['--disable-gpu'] })
+  const page = await browser.newPage({ baseURL })
+  const files: string[] = []
+  page.on('request', (request) => files.push(request.url()))
+  await page.goto('/')
+  const offered = await page.evaluate(() =>
+    [false, true].map((failIfMajorPerformanceCaveat) => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat })))
+  expect(offered, 'WebGL is there, but only on the processor').toEqual([true, false])
+  await makesACode(page)
+  await page.waitForLoadState('networkidle')
+  expect(files.join()).not.toContain('background-')
+  await browser.close()
+})
+
+test('small text outside the card keeps a contrast of 4.5 when a dot passes behind it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(verdict(page)).toHaveText('The code can be read')
+  // As if the brightest dot (teal, opacity 0.6) were behind everything at once.
+  const texts = await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#background')!.style.cssText = 'width: 100vw; height: 100vh; background: rgb(0 245 196 / 0.6)'
+    const found: { text: string; colour: string; box: number[] }[] = []
+    for (const area of document.querySelectorAll('header, .hero p, nav, footer')) {
+      const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const text = walk.currentNode.textContent!.trim()
+        const range = document.createRange()
+        range.selectNodeContents(walk.currentNode)
+        const { x, y, width, height } = range.getBoundingClientRect()
+        if (text) found.push({ text, colour: getComputedStyle(walk.currentNode.parentElement!).color, box: [x, y + scrollY, width, height].map(Math.round) })
+      }
+    }
+    const hidden = new CSSStyleSheet()
+    hidden.replaceSync('* { color: transparent !important }')
+    document.adoptedStyleSheets = [hidden]
+    return found
+  })
+  expect(texts.length).toBeGreaterThan(8)
+  await page.setViewportSize({ width: 1280, height: 1600 })
+  const shot = (await page.screenshot()).toString('base64')
+  const weak = await page.evaluate(async ({ shot, texts }) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (char) => char.charCodeAt(0))]))
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const light = (rgb: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce((sum, share, at) => {
+      const part = rgb[at] / 255
+      return sum + share * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)
+    }, 0)
+    return texts.map(({ text, colour, box: [x, y, width, height] }) => {
+      const { data } = context.getImageData(x, y, width, height)
+      const front = light(colour.match(/\d+/g)!.map(Number))
+      let lowest = 21
+      for (let at = 0; at < data.length; at += 4) lowest = Math.min(lowest, (front + 0.05) / (light(data.subarray(at, at + 3)) + 0.05))
+      return { text, lowest }
+    }).filter(({ lowest }) => lowest < 4.5)
+  }, { shot, texts })
+  expect(weak).toEqual([])
+})
+
+test('links to other pages open in a new tab, so that a batch is not lost', async ({ page }) => {
+  await page.goto('/')
+  const links = await page.locator('header a, footer a').evaluateAll((all) => all.map((link) => [link.getAttribute('target'), link.getAttribute('rel')]))
+  expect(links).toEqual(Array(4).fill(['_blank', 'noopener']))
+})
+
 async function makesACode(page: Page) {
   await page.getByLabel('Your text').fill('halo')
   await page.getByRole('button', { name: 'Make code' }).click()
@@ -166,5 +243,6 @@ test('the results have a heading, and the status is an element of its own', asyn
   await expect(page.getByRole('status')).toHaveText('No codes yet')
   await page.getByRole('link', { name: 'One code' }).click()
   await expect(page.getByRole('heading', { name: 'Preview' })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('The code can be read')
+  await expect(verdict(page)).toHaveRole('status')
+  await expect(verdict(page)).toHaveText('The code can be read')
 })
