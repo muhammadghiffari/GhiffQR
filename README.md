@@ -14,7 +14,7 @@ GhiffQR is a small page around it, by Muhammad Ghiffari. It makes one code from 
 
 Both ways share the settings: size, colours, error correction, smallest and largest version, transparent background. Every picture is read back with [jsQR](https://github.com/cozmo/jsQR) and compared with your text.
 
-Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. The background does not start with reduced motion or without a graphics card for WebGL.
+Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. The background does not start with reduced motion, stands still when that is switched on later, and does not start without a graphics card for WebGL.
 
 ## Example table
 
@@ -28,6 +28,8 @@ Files with semicolons (Excel in Indonesian and other languages) and tables paste
 
 ## What the check means
 A code passes when jsQR finds it in the picture, it reads exactly as your text, dark and light differ enough (contrast 3 or more), it is dark on light, and each square is at least 2 pixels wide.
+
+"Your text" is the text without spaces and empty lines at both ends (in a table: around a cell without quotes), and with Windows line breaks (CR LF) turned into plain ones (LF).
 
 A transparent code is read back on white. **It cannot be read on a dark background.**
 

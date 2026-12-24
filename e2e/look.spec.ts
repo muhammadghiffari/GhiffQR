@@ -48,6 +48,20 @@ test.describe('background', () => {
     expect(await moves(page)).toBe(true)
   })
 
+  test('it follows the setting for reduced motion while the page is open', async ({ page }) => {
+    await withBackground(page)
+    await page.goto('/')
+    await expect.poll(() => moves(page)).toBe(true)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await moves(page)).toBe(false)
+    await makesACode(page)
+    await hide(page, true)
+    await hide(page, false)
+    expect(await moves(page)).toBe(false)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    expect(await moves(page)).toBe(true)
+  })
+
   test('the page goes on when the graphics driver stops', async ({ page }) => {
     const seen = complaints(page)
     await withBackground(page)

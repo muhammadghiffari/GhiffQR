@@ -44,7 +44,8 @@ function ask<J extends keyof Jobs>(job: J, ...input: Parameters<Jobs[J]>): Retur
   return new Promise((resolve, reject) => {
     if (broken) throw new Error(BROKEN) // it would never answer
     waiting.set(++last, { resolve, reject })
-    worker.postMessage({ id: last, job, input })
+    // The pixels of a check are handed over: a copy blocks the page for large codes, and nothing here reads them again.
+    worker.postMessage({ id: last, job, input }, job === 'check' ? [(input[0] as Picture).data.buffer] : [])
   }) as ReturnType<Jobs[J]>
 }
 
@@ -110,6 +111,13 @@ function tell(verdict: string, ready: boolean) {
   for (const button of [savePng, saveSvg, copy]) button.disabled = !ready
 }
 
+async function tryOne() {
+  const text = get<HTMLTextAreaElement>('text').value.trim()
+  if (!text) throw new Error('Enter a text.')
+  const [asPng, asSvg] = await Promise.all([makeAndCheck(text, settings('png')), makeAndCheck(text, settings('svg'))])
+  return { text, asPng, asSvg }
+}
+
 async function makeOne() {
   const mine = ++latest
   const problem = get('text-error')
@@ -117,9 +125,7 @@ async function makeOne() {
   tell('Checking the code', false)
   work(1)
   try {
-    const text = get<HTMLTextAreaElement>('text').value.trim()
-    if (!text) throw new Error('Enter a text.')
-    const [asPng, asSvg] = await Promise.all([makeAndCheck(text, settings('png')), makeAndCheck(text, settings('svg'))])
+    const { text, asPng, asSvg } = await tryOne()
     if (mine !== latest) return
     png = asPng.blob
     svg = asSvg.blob
@@ -133,6 +139,29 @@ async function makeOne() {
   } finally {
     work(-1)
   }
+}
+
+/** Empties an error line that is no longer true. The same reason with another number stays, and is not read aloud again. */
+function forget(line: HTMLElement, now: string) {
+  const kind = (text: string) => text.replace(/\d+ (bytes|rows)|contrast [\d.]+/, '')
+  if (kind(now) !== kind(line.textContent!)) line.textContent = ''
+}
+
+let looking = false
+
+/** After a change: is the reason why there is no code still true? One try at a time, the last one for the form as it is. */
+async function lookAgain() {
+  const line = get('text-error')
+  if (looking) return
+  looking = true
+  while (line.textContent && form.matches(':valid')) {
+    const mine = latest
+    const now = await tryOne().then(() => '', reason)
+    if (mine !== latest) continue
+    forget(line, now)
+    break
+  }
+  looking = false
 }
 
 function show(made: Made | null, text = '') {
@@ -338,9 +367,19 @@ form.addEventListener('input', (event) => {
     changed = true
     if (state === 'idle') sumUp()
   }
+  if (field === table && get('error').textContent) {
+    let now = ''
+    try {
+      readTable(table.value)
+    } catch (error) {
+      now = reason(error)
+    }
+    forget(get('error'), now)
+  }
   if (field.closest('.many')) return
   latest++
   tell(picture.hidden ? 'No code' : 'This code is old. Make a new one.', false)
+  void lookAgain()
 })
 
 // The browser cannot point at a wrong number in closed settings.
@@ -357,15 +396,17 @@ openWay()
 
 let background: { pause(): void; resume(): void } | undefined
 let working = 0
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-/** The background stands still while codes are made and while nobody sees it. */
+/** The background stands still while codes are made, while nobody sees it and with reduced motion. */
 function work(change: number) {
   working += change
-  if (working > 0 || document.hidden) background?.pause()
+  if (working > 0 || document.hidden || calm.matches) background?.pause()
   else background?.resume()
 }
 
 document.addEventListener('visibilitychange', () => work(0))
+calm.addEventListener('change', () => work(0))
 
 // After Back a browser fills in the form of the last visit without an event, now and then even after "load".
 await new Promise((shown) => addEventListener('pageshow', shown, { once: true }))
@@ -376,7 +417,7 @@ else tell('No code', false)
 const canvas = get<HTMLCanvasElement>('background')
 // three draws in the context that is asked for here.
 const context = { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true }
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches && canvas.getContext('webgl2', context)) {
+if (!calm.matches && canvas.getContext('webgl2', context)) {
   try {
     background = (await import('./background')).startBackground(canvas)
     work(0)

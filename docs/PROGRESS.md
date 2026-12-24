@@ -52,11 +52,12 @@ Built files: first script 166 kB (62 gzip), background with three.js 538 kB (133
 
 - Not tried in Firefox or Safari, and not with a real phone. Firefox is not installed on this computer and the owner allowed no other software. All three stay optional for the owner.
 - How smoothly the background moves was not measured.
-- GitHub CI and GitHub Pages never ran. The steps of the check passed on Linux in WSL with nothing else running. With another browser suite on the computer the longest block there was 3 to 7 s, and that test failed; alone it was 137 to 753 ms.
+- GitHub CI and GitHub Pages never ran. The steps of the check passed on Linux in WSL with nothing else running. ~~With another browser suite on the computer the longest block there was 3 to 7 s, and that test failed;~~ The longest block there was 5.6 and 7.2 s with another browser suite on the computer, and 3.0 s in one run where the load was not recorded; that test failed each time. Alone it was 137 to 753 ms.
 - Pasting 500 lines into the table can block Edge for 1 to 4 s. A bare text field does the same, so it is the browser.
 - The contrast test does not cover the large title or the notice under the switch.
-- A table with tabs: a cell that starts with a quote and never closes can join a later row without a message.
+- ~~A table with tabs: a cell that starts with a quote and never closes can join a later row without a message.~~ Reported since the audit: a cell with both a tab and a line break gives no code. So a real cell that holds both is refused too. Still without a message: a next row that has only one column, because then the joined cell holds no tab.
+- A CSV file (comma or semicolon): when one text starts with a stray quote and a later one ends with one, the rows between them become one text without a message. `a,"Kopi`, `b,Teh"` reads exactly like a real text with a line break and a comma, for example an address, so the page cannot tell them apart. A program that saves CSV writes such quotes twice, so this happens only in a table written by hand.
 - ~~A text too long for version 40, with a lower largest version set, is told to allow a larger version.~~ Fixed in `014b79e`.
 - ~~File names: Windows also reserves `COM¹`, `LPT²`, `CONIN$` and `CONOUT$`. These are not changed.~~ Fixed after the final review.
 - A smallest version above the largest is reported on every row of a batch.
-- The limits of the speed tests (2 s for checking, 1 s for making) could be tight on a slow computer.
+- The limits of the speed tests (2 s for checking, ~~1 s~~ 0.5 s for making) could be tight on a slow computer.
