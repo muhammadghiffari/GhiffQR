@@ -29,3 +29,8 @@
 - In a table with tabs, quotes stay part of the text, unless the quoted cell holds a line break, tab, comma, semicolon or doubled quote.
 - Not restored: the "v1.0" badge, the flash icon on the button, the drawing in the empty preview.
 
+## 24 December 2026: after the audit
+
+- In a table with tabs, a cell with both a tab and a line break is refused, because two joined rows look like that. A real cell with both is refused too. In a CSV file it is allowed, because there a comma and a line break are normal in one text.
+- Names are also compared in one Unicode form, because macOS sees both ways to store "é" as one name. The file name stays as typed.
+- A reason in an error line goes away once a change has corrected it. While the reason stays true it stays as it is, also with an old number of bytes, so that a screen reader does not read it aloud with every letter. To know this, the page tries the code again without showing it.

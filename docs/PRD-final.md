@@ -20,7 +20,7 @@
 
 ## Done means
 
-This PRD has no own "Done means" list, so each "Accepted when" above is checked here. ~~State of commit `8971acb`: vitest 37 passed, build clean, 48 browser tests passed in Edge.~~ State after the final review: vitest 42 passed, build clean, browser tests 50 passed in Edge and 50 passed in Chromium on Linux (WSL). Tests in quotes are in the file named before them.
+This PRD has no own "Done means" list, so each "Accepted when" above is checked here. ~~State of commit `8971acb`: vitest 37 passed, build clean, 48 browser tests passed in Edge.~~ ~~State after the final review: vitest 42 passed, build clean, browser tests 50 passed in Edge and 50 passed in Chromium on Linux (WSL).~~ State after the audit fixes: vitest 50 passed, build clean, browser tests 54 of 55 passed in Edge. The 500-code test missed its time limit on a busy computer and passed in 2 of 3 runs after that, see `docs/PROGRESS.md`. The last run on Linux (WSL) was before these fixes: 50 passed. Tests in quotes are in the file named before them.
 
 | ID | Line | Result | Proof |
 |---|---|---|---|

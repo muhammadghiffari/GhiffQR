@@ -31,11 +31,15 @@ As of the first night. The current one, with R6 to R9, is in `docs/PRD-final.md`
 
 ~~Last full run, on `8971acb`: `npx vitest run` → 37 passed. `npm run build` → no warnings. `BROWSER_CHANNEL=msedge npm run e2e -- --workers=1` → 48 passed in Edge.~~
 
-Last full run, after the final review: `npx vitest run` → 42 passed. `npm run build` → no warnings. Browser tests: 50 passed in Edge. The steps of `.github/workflows/pages.yml` on Linux (WSL Ubuntu, Node 22, Chromium, `CI=1`; without the installation of the browser): 42 and 50 passed. Before the fixes 4 of 48 browser tests failed there.
+Last full run, after the audit fixes (`3c54be3`): `npm test` → 50 passed. `npm run build` → no warnings. `BROWSER_CHANNEL=msedge npx playwright test --workers=1` → 54 of 55 passed in Edge. The 500-code test missed only its limit for the longest block: 219 ms, limit 200, while other work ran on the computer. Run again alone it passed in 2 of 3 runs (306 ms in the third). A block of the same kind came with the page from before the fixes: 350, 427 and 421 ms in three runs, and 765, 0 and 344 ms with the new page. These fixes were not run on Linux.
+
+~~Last full run,~~ After the final review: `npx vitest run` → 42 passed. `npm run build` → no warnings. Browser tests: 50 passed in Edge. The steps of `.github/workflows/pages.yml` on Linux (WSL Ubuntu, Node 22, Chromium, `CI=1`; without the installation of the browser): 42 and 50 passed. Before the fixes 4 of 48 browser tests failed there.
 
 With 500 codes and the background on, the longest block of the page was 101 ms in one measured run (the test allows 200, and 2000 on GitHub). This replaces "never blocked for 50 ms" above.
 
-Built files: first script 166 kB (62 gzip), background with three.js 538 kB (133 gzip, loaded later), style sheet 10 kB.
+Built files: first script ~~166~~ 167 kB (62 gzip), background with three.js 538 kB (133 gzip, loaded later), style sheet 10 kB.
+
+Four codes of version 40 at 20 pixels, in Edge, three runs each, with other work on the computer: sending the pixels to the worker took 85 to 252 ms for each code before the audit fixes. After them it took 0 to 23 ms, and 248 ms once. The longest block was 628, 879 and 1000 ms before and 481, 1083 and 515 ms after, so these runs do not prove a shorter block.
 
 ## The six known limits of the first night
 

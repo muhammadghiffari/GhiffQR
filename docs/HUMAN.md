@@ -52,3 +52,9 @@ Pemeriksaan di halaman dilakukan oleh program, bukan kamera. Buat tiga kode di s
 Yang ketiga memang seharusnya gagal. Itu alasan halaman memberi peringatan.
 
 Kalau sempat (tidak wajib): buka situs di HP, dan di Firefox atau Safari. Semuanya belum pernah dicoba. Firefox tidak terpasang di komputer ini, dan kamu tidak mengizinkan pemasangan program lain.
+
+## 6. Dua pilihan (tidak wajib)
+Halaman tetap bekerja kalau kamu tidak memilih apa-apa.
+
+- **Tombol jeda untuk latar 3D.** Aturan aksesibilitas (WCAG 2.2.2) meminta cara untuk menghentikan gerakan yang jalan sendiri lebih dari 5 detik. Sekarang latar hanya berhenti kalau animasi dimatikan di setelan komputer. Mau ada tombolnya? Bilang saja.
+- **File `docs/.semalam-selesai`.** Isinya hanya tanda "selesai" untuk skrip `semalam.sh`, yang ada di luar repo ini. Kalau skrip itu tidak kamu pakai lagi, file ini boleh dihapus.
