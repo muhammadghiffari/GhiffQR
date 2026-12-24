@@ -1,13 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fill, start, summary, verdict, withBackground } from './tools'
 
-/** A strip beside the card, where only the background moves. */
-const strip = (page: Page) => page.screenshot({ clip: { x: 0, y: 150, width: 100, height: 700 } })
-
+/** The background alone: results and footer move while a batch runs. */
 async function moves(page: Page) {
-  const before = await strip(page)
+  const only = (on: boolean) => page.evaluate((on) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('header, .hero, main, footer { opacity: 0 !important }')
+    document.adoptedStyleSheets = on ? [sheet] : []
+  }, on)
+  await only(true)
+  const before = await page.screenshot()
   await page.waitForTimeout(500)
-  return !before.equals(await strip(page))
+  const after = await page.screenshot()
+  await only(false)
+  return !before.equals(after)
 }
 
 /** Everything the browser complains about, also a file that the page's policy blocks. */
@@ -62,6 +68,38 @@ test.describe('background', () => {
     expect(await moves(page)).toBe(true)
   })
 
+  test('with reduced motion it is a still picture, and the button starts it and is remembered', async ({ page }) => {
+    await withBackground(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    const button = page.getByRole('button', { name: 'Motion' })
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expect(verdict(page)).toHaveText('The code can be read')
+    const drawn = () => page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#background')!
+      return canvas.width === innerWidth && canvas.style.width !== ''
+    })
+    await expect.poll(drawn).toBe(true)
+    expect(await moves(page)).toBe(false)
+    const colours = await page.evaluate(async (shot) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (char) => char.charCodeAt(0))]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      return data.filter((value, at) => at % 4 === 1 && value > 60).length
+    }, (await page.screenshot({ clip: { x: 1340, y: 150, width: 100, height: 700 } })).toString('base64'))
+    expect(colours).toBeGreaterThan(0) // the points are there
+
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(await moves(page)).toBe(true)
+    await page.reload()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => moves(page)).toBe(true)
+    await button.click()
+    expect(await moves(page)).toBe(false)
+  })
+
   test('the page goes on when the graphics driver stops', async ({ page }) => {
     const seen = complaints(page)
     await withBackground(page)
@@ -76,15 +114,13 @@ test.describe('background', () => {
     expect(seen).toEqual([])
   })
 
-  for (const reason of ['reduced motion', 'no WebGL', 'WebGL that would run on the processor'])
+  for (const reason of ['no WebGL', 'WebGL that would run on the processor'])
     test(`it is not even loaded with ${reason}`, async ({ page }) => {
       const seen = complaints(page)
       const files: string[] = []
       page.on('request', (request) => files.push(request.url()))
       await withBackground(page)
-      if (reason === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' })
-      else
-        await page.addInitScript((none) => {
+      await page.addInitScript((none) => {
           const original = HTMLCanvasElement.prototype.getContext as (type: string, options?: object) => RenderingContext | null
           HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
             const refused = none || (options as WebGLContextAttributes)?.failIfMajorPerformanceCaveat
@@ -112,6 +148,7 @@ test('the page goes on when the file of the background does not load', async ({ 
 })
 
 test('small text outside the card keeps a contrast of 4.5 when a dot passes behind it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1600 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(verdict(page)).toHaveText('The code can be read')
@@ -119,14 +156,14 @@ test('small text outside the card keeps a contrast of 4.5 when a dot passes behi
   const texts = await page.evaluate(() => {
     document.querySelector<HTMLElement>('#background')!.style.cssText = 'width: 100vw; height: 100vh; background: rgb(0 245 196 / 0.6)'
     const found: { text: string; colour: string; box: number[] }[] = []
-    for (const area of document.querySelectorAll('header, .hero p, nav, footer')) {
+    for (const area of document.querySelectorAll('header, .hero p, form, .output, footer')) {
       const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT)
       while (walk.nextNode()) {
         const text = walk.currentNode.textContent!.trim()
         const range = document.createRange()
         range.selectNodeContents(walk.currentNode)
         const { x, y, width, height } = range.getBoundingClientRect()
-        if (text) found.push({ text, colour: getComputedStyle(walk.currentNode.parentElement!).color, box: [x, y + scrollY, width, height].map(Math.round) })
+        if (text && width && height) found.push({ text, colour: getComputedStyle(walk.currentNode.parentElement!).color, box: [x, y + scrollY, width, height].map(Math.round) })
       }
     }
     const hidden = new CSSStyleSheet()
@@ -135,7 +172,6 @@ test('small text outside the card keeps a contrast of 4.5 when a dot passes behi
     return found
   })
   expect(texts.length).toBeGreaterThan(8)
-  await page.setViewportSize({ width: 1280, height: 1600 })
   const shot = (await page.screenshot()).toString('base64')
   const weak = await page.evaluate(async ({ shot, texts }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (char) => char.charCodeAt(0))]))
@@ -149,16 +185,30 @@ test('small text outside the card keeps a contrast of 4.5 when a dot passes behi
       const { data } = context.getImageData(x, y, width, height)
       const front = light(colour.match(/\d+/g)!.map(Number))
       let lowest = 21
-      for (let at = 0; at < data.length; at += 4) lowest = Math.min(lowest, (front + 0.05) / (light(data.subarray(at, at + 3)) + 0.05))
+      for (let at = 0; at < data.length; at += 4) {
+        const ratio = (front + 0.05) / (light(data.subarray(at, at + 3)) + 0.05)
+        lowest = Math.min(lowest, Math.max(ratio, 1 / ratio))
+      }
       return { text, lowest }
     }).filter(({ lowest }) => lowest < 4.5)
   }, { shot, texts })
   expect(weak).toEqual([])
 })
 
+for (const width of [390, 1440, 2560])
+  test(`the page uses the whole width at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const way of ['one', 'many']) {
+      await page.goto(`/#${way}`)
+      for (const part of ['header', '.hero', 'main', 'footer'])
+        expect(await page.locator(part).evaluate((element) => element.getBoundingClientRect().width), part).toBe(width)
+    }
+  })
+
 test('links to other pages open in a new tab, so that a batch is not lost', async ({ page }) => {
   await page.goto('/')
-  const links = await page.locator('header a, footer a').evaluateAll((all) => all.map((link) => [link.getAttribute('target'), link.getAttribute('rel')]))
+  const links = await page.locator('header > a, footer a').evaluateAll((all) => all.map((link) => [link.getAttribute('target'), link.getAttribute('rel')]))
   expect(links).toEqual(Array(4).fill(['_blank', 'noopener']))
 })
 

@@ -14,7 +14,9 @@ const finish: Plugin = {
   generateBundle() {
     const texts = ['LICENSE', ...['jsqr', 'fflate', 'three', '@fontsource/syne', '@fontsource/dm-mono'].map((name) => `node_modules/${name}/LICENSE`)]
     const names = ['GhiffQR and Project Nayuki’s QR code library', 'jsQR', 'fflate', 'three.js', 'Syne (font)', 'DM Mono (font)']
-    const source = texts.map((file, at) => `${names[at]}\n\n${readFileSync(file, 'utf8')}`).join(`\n${'='.repeat(80)}\n\n`)
+    // GSAP brings no licence file, only this notice.
+    const gsap = 'GSAP\n\nCopyright 2008-2026, GreenSock. All rights reserved.\nSubject to the terms at https://gsap.com/standard-license\n'
+    const source = [...texts.map((file, at) => `${names[at]}\n\n${readFileSync(file, 'utf8')}`), gsap].join(`\n${'='.repeat(80)}\n\n`)
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: `\uFEFF${source}` })
   },
 }

@@ -1,6 +1,7 @@
 import { readTable, type Row } from './batch'
 import type { Level, Picture } from './code'
 import type { Jobs, Made, Settings } from './worker'
+import { changeWay, enter, moving, pop, shake, watchMotion } from './motion'
 import CheckWorker from './worker?worker&inline'
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -131,6 +132,7 @@ async function makeOne() {
     show(null)
     tell('No code', false)
     problem.textContent = reason(error)
+    shake(problem)
   } finally {
     work(-1)
   }
@@ -149,6 +151,24 @@ function show(made: Made | null, text = '') {
   picture.alt = `QR code: ${text.slice(0, 100)}`
   void frame.offsetWidth // without this the scan line would run only the first time
   frame.classList.add('made')
+  pop('#facts dd')
+  void drawCode()
+}
+
+for (const button of [savePng, saveSvg, copy]) button.addEventListener('click', () => pop(button.querySelector('svg')))
+/** Gives the squares of the shown picture to the background. The picture is measured and not the text: it is what was checked. */
+async function drawCode() {
+  if (!background || picture.hidden) return
+  await picture.decode().catch(() => {}) // a newer code took its place
+  if (picture.hidden || !picture.naturalWidth) return
+  const side = 17 + 4 * Number(document.querySelector('#facts dd')!.textContent)
+  const context = new OffscreenCanvas(side, side).getContext('2d')!
+  context.imageSmoothingEnabled = false
+  const border = (4 * picture.naturalWidth) / (side + 8)
+  context.drawImage(picture, border, border, picture.naturalWidth - 2 * border, picture.naturalWidth - 2 * border, 0, 0, side, side)
+  const { data } = context.getImageData(0, 0, side, side)
+  // The first square of a code is always dark.
+  background.build(Array.from({ length: side * side }, (_, at) => [0, 1, 2, 3].every((part) => data[at * 4 + part] === data[part])), side)
 }
 
 savePng.addEventListener('click', () => save(png, 'ghiffqr.png'))
@@ -213,6 +233,7 @@ async function run(rows: Row[], settings: Settings) {
     ? `${stopped}${count === 1 ? 'The code' : `All ${count} codes`} can be read`
     : `${stopped}${done.length} of ${count} codes can be read`
   sumUp()
+  pop(summary)
   if (!many()) news.textContent = `Many codes: ${summary.textContent}`
   progress.hidden = true
   download.hidden = done.length === 0
@@ -252,6 +273,7 @@ function showCode(blob: Blob, file: string, name: string) {
 
 function say(error: unknown) {
   get('error').textContent = reason(error)
+  shake(get('error'))
 }
 
 function startOrStop() {
@@ -353,24 +375,27 @@ form.addEventListener('invalid', (event) => {
 }, true)
 
 transparent.addEventListener('change', setTransparent)
-addEventListener('hashchange', openWay)
+addEventListener('hashchange', () => {
+  openWay()
+  changeWay(many())
+})
 openWay()
 
 // --- The background ---
 
-let background: { pause(): void; resume(): void } | undefined
+let background: ReturnType<typeof import('./background').startBackground> | undefined
 let working = 0
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-/** The background stands still while codes are made, while nobody sees it and with reduced motion. */
+/** The background stands still while codes are made, while nobody sees it and with motion switched off. */
 function work(change: number) {
   working += change
-  if (working > 0 || document.hidden || calm.matches) background?.pause()
+  if (working > 0 || document.hidden || !moving()) background?.pause()
   else background?.resume()
 }
 
 document.addEventListener('visibilitychange', () => work(0))
-calm.addEventListener('change', () => work(0))
+watchMotion(get<HTMLButtonElement>('motion'), () => work(0))
+enter()
 
 // After Back a browser fills in the form of the last visit without an event, now and then even after "load".
 await new Promise((shown) => addEventListener('pageshow', shown, { once: true }))
@@ -381,9 +406,10 @@ else tell('No code', false)
 const canvas = get<HTMLCanvasElement>('background')
 // three draws in the context that is asked for here.
 const context = { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true }
-if (!calm.matches && canvas.getContext('webgl2', context)) {
+if (canvas.getContext('webgl2', context)) {
   try {
     background = (await import('./background')).startBackground(canvas)
+    void drawCode()
     work(0)
   } catch {
     // The background is only decoration: without its file the page is complete.

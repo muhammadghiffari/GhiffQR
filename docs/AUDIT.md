@@ -86,7 +86,7 @@ Date: 24 December 2026. Commit: `488f691` (branch `final/checked-batches`).
 
 No feature has to go. Two choices are yours:
 
-- **A pause button for the motion.** The accessibility rules (WCAG 2.2.2) ask for a way to stop motion that starts by itself and lasts longer than 5 seconds. Today only the setting of the system does that.
+- **A pause button for the motion.** The accessibility rules (WCAG 2.2.2) ask for a way to stop motion that starts by itself and lasts longer than 5 seconds. ~~Today only the setting of the system does that.~~ Done on 2026-12-25: the Motion button.
 - **`docs/.semalam-selesai`.** This file says only "done". Your script `semalam.sh`, outside this repo, uses its name. It can go when you no longer need that script.
 
 `Verdict:` Good condition. Fix 1 first, then 2: they are the only cases I found where a code is wrong or lost without a message.

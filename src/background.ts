@@ -1,14 +1,15 @@
-/** The moving background: points in three colours and a wire knot that turn slowly and follow the mouse. */
+/** The background: points in three colours, and the last code built out of blocks. Both turn slowly and follow the mouse. */
 
+import { gsap } from 'gsap'
 import {
-  BufferAttribute, BufferGeometry, ColorManagement, LinearSRGBColorSpace, Mesh, MeshBasicMaterial, PerspectiveCamera,
-  Points, PointsMaterial, Scene, TorusKnotGeometry, WebGLRenderer,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, ColorManagement, Group, InstancedMesh, LinearSRGBColorSpace, Matrix4,
+  MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, WebGLRenderer,
 } from 'three'
 
 const POINTS = 1200
 const COLOURS = [[0, 0.96, 0.77], [0.48, 0.36, 1], [1, 0.36, 0.54]]
 
-export function startBackground(canvas: HTMLCanvasElement): { pause(): void; resume(): void } {
+export function startBackground(canvas: HTMLCanvasElement): { pause(): void; resume(): void; build(dark: boolean[], side: number): void } {
   // Colours reach the screen as they are written here. Otherwise three makes them paler.
   ColorManagement.enabled = false
   const renderer = new WebGLRenderer({ canvas, alpha: true })
@@ -29,11 +30,45 @@ export function startBackground(canvas: HTMLCanvasElement): { pause(): void; res
   field.setAttribute('position', new BufferAttribute(positions, 3))
   field.setAttribute('color', new BufferAttribute(colours, 3))
   const points = new Points(field, new PointsMaterial({ size: 0.15, vertexColors: true, transparent: true, opacity: 0.6 }))
-  const knot = new Mesh(
-    new TorusKnotGeometry(8, 2.2, 100, 16),
-    new MeshBasicMaterial({ color: 0x00f5c4, wireframe: true, transparent: true, opacity: 0.025 }),
-  )
-  scene.add(points, knot)
+  scene.add(points)
+
+  // The last code as blocks. Its front is the brightest side, so that the depth can be seen without a lamp.
+  const block = new BoxGeometry(0.94, 0.94, 1)
+  block.setAttribute('color', new BufferAttribute(Float32Array.from({ length: 72 }, (_, at) => [0.3, 0.15, 0.4, 0.15, 0.55, 0.1][Math.floor(at / 12)]), 3))
+  const material = new MeshBasicMaterial({ vertexColors: true })
+  const tower = new Group()
+  scene.add(tower)
+  let blocks: InstancedMesh | undefined
+  const rise = { now: 1 }
+
+  /** Builds the code out of its dark squares, from one corner to the other. */
+  function build(dark: boolean[], side: number) {
+    blocks?.removeFromParent()
+    blocks?.dispose()
+    const squares = dark.flatMap((is, at) => (is ? [at] : []))
+    const mesh = (blocks = new InstancedMesh(block, material, squares.length))
+    mesh.frustumCulled = false // three measures the blocks once, before they are in place
+    const share = (at: number) => ((at % side) + Math.floor(at / side)) / (2 * side - 2) // 0 in the first corner, 1 in the last
+    const [teal, purple, pink] = COLOURS.map(([red, green, blue]) => new Color(red, green, blue))
+    squares.forEach((at, index) =>
+      mesh.setColorAt(index, share(at) < 0.5 ? teal.clone().lerp(purple, share(at) * 2) : purple.clone().lerp(pink, share(at) * 2 - 1)))
+    const place = new Matrix4()
+    const put = () => {
+      squares.forEach((at, index) => {
+        const up = Math.min(1, Math.max(0.001, rise.now * 2 - share(at)))
+        place.makeScale(up, up, up).setPosition((at % side) - side / 2 + 0.5, side / 2 - 0.5 - Math.floor(at / side), (1 - up) * -14)
+        mesh.setMatrixAt(index, place)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    mesh.scale.setScalar(1 / side)
+    tower.add(mesh)
+    gsap.killTweensOf(rise)
+    if (frame) gsap.fromTo(rise, { now: 0 }, { now: 1, duration: 1.3, ease: 'power2.out', onUpdate: put })
+    else rise.now = 1
+    put()
+    if (!frame) renderer.render(scene, camera)
+  }
 
   let frame = 0
   let time = 0
@@ -46,20 +81,28 @@ export function startBackground(canvas: HTMLCanvasElement): { pause(): void; res
     time += (now - before) * 0.0003
     before = now
     points.rotation.set(time * 0.04 + mouseY * 0.05, time * 0.08 + mouseX * 0.1, 0)
-    knot.rotation.set(time * 0.3, time * 0.5, 0)
+    tower.rotation.set(-0.75 + mouseY * 0.12, Math.sin(time * 0.9) * 0.45 + mouseX * 0.2, 0.45 + Math.sin(time * 0.6) * 0.12)
     renderer.render(scene, camera)
   }
 
   function fit() {
     camera.aspect = innerWidth / innerHeight
+    const wide = 34.6 * camera.aspect // what the camera sees at the distance of the blocks
+    const size = Math.min(wide * 0.42, 22) * (wide < 30 ? 1.3 : 1)
+    tower.scale.set(size, size, size * 1.4)
+    tower.position.set(wide / 2 - size * 0.62, wide < 30 ? 8 : 17.3 - size * 0.42, 0) // beside the headline
+    if (!frame) tower.rotation.set(-0.75, 0.3, 0.45)
     camera.updateProjectionMatrix()
     renderer.setSize(innerWidth, innerHeight)
     renderer.render(scene, camera) // a new size empties the canvas, also while it stands still
   }
 
   function pause() {
+    if (!frame) return
     cancelAnimationFrame(frame)
     frame = 0
+    for (const tween of gsap.getTweensOf(rise)) tween.progress(1) // no half-built code while it stands still
+    renderer.render(scene, camera)
   }
 
   function resume() {
@@ -78,5 +121,5 @@ export function startBackground(canvas: HTMLCanvasElement): { pause(): void; res
     canvas.hidden = true
   })
   fit()
-  return { pause, resume }
+  return { pause, resume, build }
 }

@@ -35,3 +35,11 @@
 - Names are also compared in one Unicode form, because macOS sees both ways to store "é" as one name. The file name stays as typed.
 - ~~A reason in an error line goes away once a change has corrected it. While the reason stays true it stays as it is, also with an old number of bytes, so that a screen reader does not read it aloud with every letter. To know this, the page tries the code again without showing it.~~ Replaced after the review: too much code for a small gain.
 - Any change to the form empties the error line it belongs to. The next press says again what is still wrong.
+
+## 2026-12-25: full width, after the owner looked at the page
+
+- The owner wants no boxed layout. The 900 px card is gone: header, headline, settings, result and footer reach both edges at every width.
+- ~~The background does not start with reduced motion.~~ It is now drawn once and stands still. On the owner's laptop Windows animations are off, so the page had looked as if the 3D background was deleted.
+- A Motion button switches all movement on or off and is remembered in the browser (`localStorage`, nothing leaves it). It wins over the setting of the computer, because the person pressed it. It also is the way to stop motion that WCAG 2.2.2 asks for.
+- ~~The wire knot~~ is replaced by the last code, built out of 3D blocks from the picture that was checked. It is decoration, and only the picture in Preview is meant to be scanned.
+- GSAP 3.15.1 is new. The old repo listed it, but no page used it. Its licence is free of charge but not open source.

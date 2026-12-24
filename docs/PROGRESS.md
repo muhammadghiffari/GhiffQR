@@ -65,3 +65,7 @@ Four codes of version 40 at 20 pixels, in Edge, three runs each, with other work
 - ~~File names: Windows also reserves `COM¹`, `LPT²`, `CONIN$` and `CONOUT$`. These are not changed.~~ Fixed after the final review.
 - A smallest version above the largest is reported on every row of a batch.
 - The limits of the speed tests (2 s for checking, ~~1 s~~ 0.5 s for making) could be tight on a slow computer.
+
+## 2026-12-25: full-width page
+
+Full width, GSAP, Motion button, the last code as 3D blocks. `BROWSER_CHANNEL=msedge npx playwright test --workers=2` → 58 page tests passed in Edge, the 500-code test among them (limit 200 ms). GSAP adds 70 kB to the first load.

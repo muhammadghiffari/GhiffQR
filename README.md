@@ -14,7 +14,7 @@ GhiffQR is a small page around it, by Muhammad Ghiffari. It makes one code from 
 
 Both ways share the settings: size, colours, error correction, smallest and largest version, transparent background. Every picture is read back with [jsQR](https://github.com/cozmo/jsQR) and compared with your text.
 
-Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. The background does not start with reduced motion, stands still when that is switched on later, and does not start without a graphics card for WebGL.
+Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. With reduced motion the background is a still picture; the Motion button switches all movement on or off.
 
 ## Example table
 
@@ -61,11 +61,12 @@ npm run e2e        # the finished page in a browser, with 500 codes
 | `src/code.ts` | Turns a code into a PNG or SVG picture | Muhammad Ghiffari |
 | `src/check.ts` | Reads a finished picture back | Muhammad Ghiffari |
 | `src/main.ts`, `src/worker.ts`, `index.html`, `src/style.css` | The page | Muhammad Ghiffari |
-| `src/background.ts` | The 3D background, drawn with three.js | Muhammad Ghiffari |
+| `src/background.ts` | The 3D background with the last code built out of blocks, drawn with three.js | Muhammad Ghiffari |
+| `src/motion.ts` | The Motion button and the small movements, with GSAP | Muhammad Ghiffari |
 
 `.claude/skills/` holds a work instruction for the coding assistant. It is not part of the product.
 
 This repository began as a copy of Project Nayuki's, so its history holds their commits. The versions of the library in other languages are in [their repository](https://github.com/nayuki/QR-Code-generator).
 
 ## Licence
-MIT, see [`LICENSE`](LICENSE). It names Project Nayuki for the library and Muhammad Ghiffari for the rest. The page also uses jsQR (Apache 2.0), fflate (MIT), three.js (MIT) and the fonts Syne and DM Mono (OFL 1.1). Their licence texts are in `licenses.txt` of the built page. Version 2 was made with the help of Claude Code.
+MIT, see [`LICENSE`](LICENSE). It names Project Nayuki for the library and Muhammad Ghiffari for the rest. The page also uses jsQR (Apache 2.0), fflate (MIT), three.js (MIT), GSAP ([its own free licence](https://gsap.com/standard-license), not MIT) and the fonts Syne and DM Mono (OFL 1.1). Their licence texts are in `licenses.txt` of the built page. Version 2 was made with the help of Claude Code.
