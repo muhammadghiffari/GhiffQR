@@ -1,7 +1,7 @@
 # Decisions
 
 - The library moved to `vendor/qrcodegen.ts`. The demos and the other languages are linked in the README. Both are still in the git history.
-- The licence is MIT for everything, with both names. The old `package.json` of the page said ISC but named no author, and there was no licence file. The owner can choose another one for their own part.
+- The licence is MIT for everything, with both names. The old `package.json` of the page said ISC but named no author, and there was no licence file. The owner agreed to MIT for their own part on 2026-12-25.
 - The first line must be `name,text`. Guessing the columns could turn a wrong file into 500 wrong codes.
 - A row with too many columns is reported and not cut off, because a comma outside quotes is the usual mistake.
 - Empty lines are skipped. A row without a text is reported. A row without a name is called `row-<number>`.

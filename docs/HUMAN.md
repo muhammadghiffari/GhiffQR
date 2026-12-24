@@ -2,8 +2,8 @@
 
 Belum ada yang di-push. Semua ada di cabang lokal `final/checked-batches`. Waktu di bawah hanya perkiraan. Ikuti urutannya.
 
-## 1. Setujui lisensi (1 menit)
-Bagianmu sekarang berlisensi **MIT**, sama seperti library-nya. `package.json` lama menulis ISC. Kalau setuju, lanjut. Kalau tidak, ubah `LICENSE`, `README.md` dan `package.json`, lalu commit.
+## 1. ~~Setujui lisensi~~ (selesai)
+Kamu menyetujui **MIT** untuk bagianmu pada 25 Desember 2026. Tidak ada yang perlu dilakukan lagi.
 
 ## 2. Ganti setelan Pages, sebelum merge (2 menit)
 Situs https://muhammadghiffari.github.io/GhiffQR/ sedang hidup dan menampilkan isi `main` apa adanya. Halaman baru harus di-build dulu. Kalau merge dilakukan dengan setelan lama, pengunjung melihat halaman yang tidak bekerja.
