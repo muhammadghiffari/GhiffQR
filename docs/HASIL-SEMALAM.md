@@ -8,20 +8,32 @@ Cabang lokal `final/checked-batches`. Belum di-push, belum ada pull request.
 - Setiap gambar dibaca ulang dulu. Yang gagal ditulis dengan alasannya dan tidak masuk ZIP.
 - Teks tidak bisa keluar dari browser. Koneksi dari halaman dan dari worker sudah dicoba, dan dua-duanya ditolak.
 - Nama Project Nayuki ada di README, lisensi dan halaman. 1.614 file `node_modules` sudah keluar dari repo.
-- Bukti: `npm test` → 27 lulus. `BROWSER_CHANNEL=msedge npm run e2e` → 14 lulus di Edge, termasuk 500 kode.
+- ~~Bukti: `npm test` → 27 lulus. `BROWSER_CHANNEL=msedge npm run e2e` → 14 lulus di Edge, termasuk 500 kode.~~
 - Pemeriksa terpisah menemukan 4 masalah penting. Semuanya sudah diperbaiki, masing-masing dengan tes yang gagal dulu.
 
 ## Yang belum
 
 - Halaman baru **belum terbit** di GitHub Pages, dan pemeriksaan di GitHub belum pernah jalan.
 - Belum dicoba dengan kamera HP sungguhan, Firefox atau Safari.
-- Batas kecil yang diketahui ada di bagian akhir `docs/PROGRESS.md`.
+- ~~Batas kecil yang diketahui ada di bagian akhir `docs/PROGRESS.md`.~~
 
 ## Yang harus kamu lakukan
 
 Langkah lengkapnya ada di `docs/HUMAN.md`. Urutannya penting:
 
-1. Cek pilihan lisensi (sekarang MIT).
-2. Ganti sumber Pages ke **GitHub Actions** sebelum merge. Kalau tidak, halaman yang terbit tidak akan bekerja.
-3. Push, buka pull request, tunggu hijau, lalu merge.
-4. Pindai dua atau tiga kode dengan HP.
+1. ~~Cek pilihan lisensi (sekarang MIT).~~
+2. ~~Ganti sumber Pages ke **GitHub Actions** sebelum merge. Kalau tidak, halaman yang terbit tidak akan bekerja.~~
+3. ~~Push, buka pull request, tunggu hijau, lalu merge.~~
+4. ~~Pindai dua atau tiga kode dengan HP.~~
+
+## Pembaruan 24 Desember 2026
+
+Langkah di atas diganti: ikuti `docs/HUMAN.md`.
+
+Yang kembali dari halaman lama: tampilan gelap, latar 3D (dari file halaman sendiri), "One code", latar transparan, Copy, batas versi, Ctrl+Enter.
+
+- Kode transparan dibaca ulang di atas putih. Di latar gelap kode itu tidak bisa dibaca, dan halaman memberi peringatan.
+- Bukti: `npm test` → 37 lulus, build bersih, tes browser 48 lulus di Edge.
+
+Yang belum: belum dicoba di Firefox dan Safari, belum dengan HP sungguhan, kelancaran latar belum diukur, pemeriksaan GitHub dan GitHub Pages belum pernah jalan. Menempel 500 baris bisa membuat Edge diam 1 sampai 4 detik.
+

@@ -2,7 +2,7 @@
 
 **Goal:** an honest small tool with one feature of its own. It does not need to be on the CV.
 
-**Now:** 1,614 of 1,668 committed files are `node_modules`. There is no README and no licence file at the root.
+~~**Now:** 1,614 of 1,668 committed files are `node_modules`. There is no README and no licence file at the root.~~ That was the start. The state is below.
 
 | ID | Requirement | Accepted when |
 |---|---|---|
@@ -17,3 +17,23 @@
 | R9 | Known limits | Large codes are checked fast, pasted quotes stay, file names work on Windows, the results heading is a heading |
 
 *R6 to R9 were added on 24 December 2026 by the owner. The first line of this document ("one feature of its own") still names what is new here: the batch with a check.*
+
+## Done means
+
+This PRD has no own "Done means" list, so each "Accepted when" above is checked here. State of commit `8971acb`: vitest 37 passed, build clean, 48 browser tests passed in Edge. Tests in quotes are in the file named before them.
+
+| ID | Line | Result | Proof |
+|---|---|---|---|
+| R1 | README and licence name Project Nayuki; notices are kept | pass | `README.md`, `LICENSE`, header of `vendor/qrcodegen.ts`; the build writes `licenses.txt` |
+| R2 | No `node_modules`; one library; the rest linked | pass | `git ls-files "*node_modules*"` prints nothing; only `vendor/qrcodegen.ts`; link in `README.md` |
+| R3 | CSV `name,text`, up to 500 rows, ZIP of PNG or SVG | pass | `test/batch.test.ts` "500 rows are fine, 501 rows are refused"; `e2e/page.spec.ts` "500 codes: ...", "SVG files are read back too" |
+| R4 | Each code read back and compared; failures with reason | pass | `test/check.test.ts`; `e2e/page.spec.ts` "codes that fail are listed with the reason and stay out of the ZIP", "every file in the ZIP says what its row says, ..." |
+| R5 | Works on GitHub Pages at 390 px and 1440 px | **not yet** | Both widths pass on this computer (`e2e/look.spec.ts` "nothing sticks out at ..."). GitHub Pages never ran: owner, `docs/HUMAN.md` |
+| R6 | 3D background from own files; off with reduced motion or without WebGL; still in a hidden tab or during a batch | pass | `e2e/look.spec.ts` "it moves, stands still in a hidden tab and during a batch, ...", "it is not even loaded with ...", "fonts and pictures come from the page itself, ..." |
+| R6 | The old dark look | **not yet** | No test can say that it looks like the old page. The owner looks |
+| R7 | Transparent, one or many, PNG and SVG, read on white, with a warning | pass | `e2e/page.spec.ts` "transparent: one code and a batch pass the check ...", "transparent: a light code fails, ..." |
+| R8 | One text gives one checked code: PNG, SVG, copy, version limits, Ctrl+Enter | pass | `e2e/page.spec.ts` "one code: ..." tests, "Copy puts a picture on the clipboard ...", "versions outside 1 to 40 are refused, ..." |
+| R9 | Large codes fast, pasted quotes stay, file names work on Windows, results heading | pass | The tests in the table of `docs/PROGRESS.md`. Rare reserved names such as `COM¹` are not changed; no file was saved on a real disk under a reserved name |
+
+Not part of any line, and not done: Firefox, Safari, a real phone, a measurement of how smooth the background is.
+

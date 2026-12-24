@@ -11,6 +11,8 @@
 
 ## Finish line of the PRD
 
+As of the first night. The current one, with R6 to R9, is in `docs/PRD-final.md`.
+
 | ID | Result | Proof |
 |---|---|---|
 | R1 Credit | pass | `LICENSE`, `README.md` and `vendor/qrcodegen.ts` name Project Nayuki; the build ships `licenses.txt` |
@@ -19,11 +21,40 @@
 | R4 Checked | pass | `test/check.test.ts`, browser tests for failures with their reason |
 | R5 Published | **not yet** | The built page works at 390 px and 1440 px on this computer. Publishing needs the owner: `docs/HUMAN.md` |
 
-## Known small limits, not fixed
+## Second plan (`docs/PLAN-2.md`)
 
-- Very large codes are slow: version 40 at 20 pixels takes about 6 s each (measured by the reviewer).
-- A cell that is pasted from a spreadsheet and starts with a quote mark is read as CSV, so its quotes are lost or the table is refused.
-- File names are cut at 100 characters, not bytes. `con.txt` is not treated as a reserved Windows name.
-- The results heading is announced as a status, so screen readers do not list it as a heading.
-- The time limits in the 500-code test could be tight on a slow GitHub computer.
-- `.claude/skills/vite-patterns` is a copied work instruction for the coding assistant, not part of the product and not the owner's text.
+| Task | State | Commits |
+|---|---|---|
+| 1 Engine: transparent codes, version limits, faster checks | done, reviewed | `ac1b92d` |
+| 2 Page: old look, 3D background, "One code" | done, one round of fixes after review | `014b79e`, `8971acb` |
+| 3 Documents | done | this commit |
+
+Last full run, on `8971acb`: `npx vitest run` → 37 passed. `npm run build` → no warnings. `BROWSER_CHANNEL=msedge npm run e2e -- --workers=1` → 48 passed in Edge.
+
+With 500 codes and the background on, the longest block of the page was 101 ms in one measured run (the test allows 200). This replaces "never blocked for 50 ms" above.
+
+Built files: first script 166 kB (62 gzip), background with three.js 538 kB (133 gzip, loaded later), style sheet 10 kB.
+
+## The six known limits of the first night
+
+| Limit of the first night | Now | Proof |
+|---|---|---|
+| ~~Very large codes are slow: version 40 at 20 pixels takes about 6 s each (measured by the reviewer).~~ | fixed | `test/check.test.ts`: "the largest picture is checked quickly" (under 2 s; measured 2958 ms before, 476 and 759 ms after, on this computer) |
+| ~~A cell that is pasted from a spreadsheet and starts with a quote mark is read as CSV, so its quotes are lost or the table is refused.~~ | fixed | `test/batch.test.ts`: "a table pasted from a spreadsheet keeps the quotes that are part of a text" |
+| ~~File names are cut at 100 characters, not bytes. `con.txt` is not treated as a reserved Windows name.~~ | fixed | `test/batch.test.ts`: "a long name of wide characters fits in a file name, with no character cut in half" and "a reserved name is changed even with an ending" |
+| ~~The results heading is announced as a status, so screen readers do not list it as a heading.~~ | fixed | `e2e/look.spec.ts`: "the results have a heading, and the status is an element of its own" |
+| ~~The time limits in the 500-code test could be tight on a slow GitHub computer.~~ | raised, not proven | the 500-code test in `e2e/page.spec.ts` now has 240 s; it has never run on GitHub |
+| ~~`.claude/skills/vite-patterns` is a copied work instruction for the coding assistant, not part of the product and not the owner's text.~~ | explained, stays | `README.md` says that it is a work instruction and not part of the product |
+
+## Known limits now
+
+- Not tried in Firefox or Safari, and not with a real phone.
+- How smoothly the background moves was not measured.
+- GitHub CI and GitHub Pages never ran.
+- Pasting 500 lines into the table can block Edge for 1 to 4 s. A bare text field does the same, so it is the browser.
+- The contrast test does not cover the large title or the notice under the switch.
+- A table with tabs: a cell that starts with a quote and never closes can join a later row without a message.
+- A text too long for version 40, with a lower largest version set, is told to allow a larger version.
+- File names: Windows also reserves `COM¹`, `LPT²`, `CONIN$` and `CONOUT$`. These are not changed.
+- A smallest version above the largest is reported on every row of a batch.
+- The 2 s limit of the speed test could be tight on a slow computer.

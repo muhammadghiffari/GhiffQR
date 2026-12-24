@@ -1,24 +1,50 @@
-# Steps only the owner can do
+# Yang harus kamu lakukan
 
-Nothing was pushed. The work is on the local branch `final/checked-batches`.
+Belum ada yang di-push. Semua ada di cabang lokal `final/checked-batches`. Waktu di bawah hanya perkiraan. Ikuti urutannya.
 
-## 1. Read the changes
-`git log --stat origin/main..final/checked-batches`, or run `npm ci` and `npm run dev`.
+## 1. Setujui lisensi (1 menit)
+Bagianmu sekarang berlisensi **MIT**, sama seperti library-nya. `package.json` lama menulis ISC. Kalau setuju, lanjut. Kalau tidak, ubah `LICENSE`, `README.md` dan `package.json`, lalu commit.
 
-Check two decisions that are yours:
-- **Licence:** your part is now MIT, like the library. The old `package.json` of the page said ISC. To change it, edit `LICENSE`, `README.md` and `package.json`.
-- **Old page:** the old single-code page with the 3D background is replaced. It is still in the git history (`11ad898:index.html`).
+## 2. Ganti setelan Pages, sebelum merge (2 menit)
+Situs https://muhammadghiffari.github.io/GhiffQR/ sedang hidup dan menampilkan isi `main` apa adanya. Halaman baru harus di-build dulu. Kalau merge dilakukan dengan setelan lama, pengunjung melihat halaman yang tidak bekerja.
 
-## 2. Change the Pages setting before the merge
-https://muhammadghiffari.github.io/GhiffQR/ is on now and shows the files of `main` as they are. The new page has to be built first, so with the old setting visitors would see a page that does nothing.
-1. Open the repo on GitHub, then Settings, then Pages.
-2. Under "Build and deployment", set Source to **GitHub Actions**. The old page stays online until the first new publish.
+1. Buka repo di GitHub.
+2. **Settings**, lalu **Pages**.
+3. Di "Build and deployment", pilih **Source: GitHub Actions**.
 
-## 3. Push and merge
-1. The push address of this clone was switched off. Set it again: `git remote set-url --push origin https://github.com/muhammadghiffari/GhiffQR`
-2. `git push -u origin final/checked-batches`, then open a pull request to `main`.
-3. Wait until the check "Test and publish" is green, then merge. The page is published by itself.
-4. Open the page on a phone and on a computer, and make the example codes.
+## 3. Lihat halamannya di komputer (5 menit)
+Perlu Node.js 22.12 atau lebih baru.
 
-## 4. Try a few codes with a real phone
-The check in the page is done by a program. Print two or three codes at the size you want and scan them.
+```powershell
+Set-Location C:\Users\Lenovo\Downloads\claude-code-pack\claude-code-pack\kerja\GhiffQR
+npm ci
+npm run dev
+```
+
+Buka alamat yang muncul di terminal. Cek: apakah tampilannya sudah seperti halaman lama, dan apakah latar 3D bergerak lancar. Berhenti dengan Ctrl+C.
+
+## 4. Push dan merge (10 menit)
+Alamat push di salinan ini sengaja dimatikan. Nyalakan lagi, lalu push:
+
+```powershell
+git remote set-url --push origin https://github.com/muhammadghiffari/GhiffQR
+git push -u origin final/checked-batches
+```
+
+1. Di GitHub, buka pull request ke `main`.
+2. Tunggu pemeriksaan "Test and publish" hijau. Pemeriksaan ini belum pernah jalan di GitHub, jadi bisa saja gagal. Kalau gagal, jangan merge.
+3. Merge. Halaman terbit sendiri.
+4. Buka situsnya dan pastikan sebuah kode muncul.
+
+## 5. Coba dengan HP sungguhan (15 menit)
+Pemeriksaan di halaman dilakukan oleh program, bukan kamera. Buat tiga kode di situs, cetak seukuran yang akan kamu pakai, lalu pindai:
+
+| Kode | Cetak di | Harapan |
+|---|---|---|
+| biasa | kertas putih | terbaca |
+| transparan ("Transparent background" dicentang), warna kode hitam | kertas putih | terbaca |
+| transparan yang sama | kertas berwarna gelap | **tidak** terbaca |
+
+Yang ketiga memang seharusnya gagal. Itu alasan halaman memberi peringatan.
+
+Kalau sempat: buka situs di HP, dan di Firefox atau Safari. Semuanya belum pernah dicoba.
