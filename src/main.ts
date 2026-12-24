@@ -111,13 +111,6 @@ function tell(verdict: string, ready: boolean) {
   for (const button of [savePng, saveSvg, copy]) button.disabled = !ready
 }
 
-async function tryOne() {
-  const text = get<HTMLTextAreaElement>('text').value.trim()
-  if (!text) throw new Error('Enter a text.')
-  const [asPng, asSvg] = await Promise.all([makeAndCheck(text, settings('png')), makeAndCheck(text, settings('svg'))])
-  return { text, asPng, asSvg }
-}
-
 async function makeOne() {
   const mine = ++latest
   const problem = get('text-error')
@@ -125,7 +118,9 @@ async function makeOne() {
   tell('Checking the code', false)
   work(1)
   try {
-    const { text, asPng, asSvg } = await tryOne()
+    const text = get<HTMLTextAreaElement>('text').value.trim()
+    if (!text) throw new Error('Enter a text.')
+    const [asPng, asSvg] = await Promise.all([makeAndCheck(text, settings('png')), makeAndCheck(text, settings('svg'))])
     if (mine !== latest) return
     png = asPng.blob
     svg = asSvg.blob
@@ -139,29 +134,6 @@ async function makeOne() {
   } finally {
     work(-1)
   }
-}
-
-/** Empties an error line that is no longer true. The same reason with another number stays, and is not read aloud again. */
-function forget(line: HTMLElement, now: string) {
-  const kind = (text: string) => text.replace(/\d+ (bytes|rows)|contrast [\d.]+/, '')
-  if (kind(now) !== kind(line.textContent!)) line.textContent = ''
-}
-
-let looking = false
-
-/** After a change: is the reason why there is no code still true? One try at a time, the last one for the form as it is. */
-async function lookAgain() {
-  const line = get('text-error')
-  if (looking) return
-  looking = true
-  while (line.textContent && form.matches(':valid')) {
-    const mine = latest
-    const now = await tryOne().then(() => '', reason)
-    if (mine !== latest) continue
-    forget(line, now)
-    break
-  }
-  looking = false
 }
 
 function show(made: Made | null, text = '') {
@@ -365,21 +337,13 @@ form.addEventListener('input', (event) => {
   if (field.id === 'file') return // the table says when it has changed
   if (!field.closest('.one')) {
     changed = true
+    get('error').textContent = ''
     if (state === 'idle') sumUp()
-  }
-  if (field === table && get('error').textContent) {
-    let now = ''
-    try {
-      readTable(table.value)
-    } catch (error) {
-      now = reason(error)
-    }
-    forget(get('error'), now)
   }
   if (field.closest('.many')) return
   latest++
+  get('text-error').textContent = ''
   tell(picture.hidden ? 'No code' : 'This code is old. Make a new one.', false)
-  void lookAgain()
 })
 
 // The browser cannot point at a wrong number in closed settings.

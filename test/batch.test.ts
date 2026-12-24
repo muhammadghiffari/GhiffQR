@@ -89,12 +89,13 @@ test('a table pasted from a spreadsheet keeps the quotes that are part of a text
 })
 
 test('a row that a stray quote joins with the next one is reported, in the text and in the name', () => {
-  const joined = /tab and a line break/
+  const joined = /tab and a line break.*If the cell is right, save the table as CSV/
   expect(readTable('name\ttext\na\t"Kopi\nb\tTeh"\nc\tSusu')).toEqual([
     { row: 2, name: 'a', text: '', problem: expect.stringMatching(joined) },
     { row: 3, name: 'c', text: 'Susu' },
   ])
   expect(readTable('name\ttext\n"a\tKopi\r\nb"\tTeh')[0].problem).toMatch(joined)
+  expect(readTable('name,text\na,"one\ttwo\nthree"')[0].text).toBe('one\ttwo\nthree') // the way out that the message names
   // A comma and a line break are normal in one text of a CSV file.
   expect(readTable('name,text\na,"Jl. Melati, 1\nJakarta"')[0].text).toBe('Jl. Melati, 1\nJakarta')
 })

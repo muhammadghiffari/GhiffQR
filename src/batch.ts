@@ -28,7 +28,7 @@ export function readTable(csv: string): Row[] {
     const name = unique(fileName(cells[0]) || `row-${row}`, used)
     // In a CSV file this can be one real text. Two joined rows of a spreadsheet always bring both.
     if (separator === '\t' && cells.some((cell) => /\t/.test(cell) && /[\r\n]/.test(cell)))
-      return { row, name, text: '', problem: 'A cell holds a tab and a line break. Perhaps a quote mark at its start joined it with the next row.' }
+      return { row, name, text: '', problem: 'A cell holds a tab and a line break. Perhaps a quote mark at its start joined it with the next row. If the cell is right, save the table as CSV and open that file.' }
     if (cells.length === 1) return { row, name, text: '', problem: 'The row has 1 column, not 2.' }
     if (cells.length > 2)
       return { row, name, text: '', problem: `The row has ${cells.length} columns, not 2. Put a text with a ${SEPARATORS[separator]} between "quotes".` }

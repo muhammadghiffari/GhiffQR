@@ -59,7 +59,7 @@ Date: 24 December 2026. Commit: `488f691` (branch `final/checked-batches`).
    - **Problem:** Press "Make code" without a text: "Enter a text." appears. Now type a text: the message stays until the next press. I saw this in Edge. The code for the table works the same way.
    - **Fix:** Empty `#text-error` and `#error` in the `input` listener of the form.
    - **If we skip it:** The page says something that is no longer true for a moment.
-   - **Status:** fixed (`3c54be3`)
+   - **Status:** fixed (`3c54be3`, made shorter as in "Fix" by the commit "fix: shorter way to clear old errors, a way out for a cell with a tab")
 
 8. **The advice for too many columns is wrong for semicolons and tabs** (`src/batch.ts:L30`)
    - **What this is:** A row with too many cells is reported with advice.

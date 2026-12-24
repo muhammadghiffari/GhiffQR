@@ -529,53 +529,21 @@ test('pixels are handed over to the worker, not copied: one code, transparent, a
   expect(Object.keys(await zip(page))).toEqual(['a.png', 'b.png'])
 })
 
-test('one code: the reason goes away when it is corrected, and stays while it is true', async ({ page }) => {
+test('one code: an old error disappears when the form changes', async ({ page }) => {
   await page.goto('/')
   await expect(verdict(page)).toHaveText('The code can be read')
-  const text = page.getByLabel('Your text')
-  const reason = page.locator('#text-error')
-  const stays = async (expected: string) => {
-    await page.waitForTimeout(500)
-    await expect(reason).toHaveText(expected)
-  }
-
-  await text.fill('')
+  await page.getByLabel('Your text').fill('')
   await make(page).click()
-  await expect(reason).toHaveText('Enter a text.')
-  await page.getByLabel('Pixels per square').fill('5')
-  await text.fill('  ')
-  await stays('Enter a text.')
-  await text.fill('halo')
-  await expect(reason).toHaveText('')
+  await expect(page.locator('#text-error')).toHaveText('Enter a text.')
+  await page.getByLabel('Your text').fill('halo')
+  await expect(page.locator('#text-error')).toHaveText('')
   await expect(verdict(page)).toHaveText('No code') // it is not made before the button is pressed
-
-  await page.getByLabel('Code colour').fill('#dddddd')
-  await make(page).click()
-  await expect(reason).toContainText('too alike')
-  const alike = (await reason.textContent())!
-  await text.fill('other')
-  await page.getByLabel('Code colour').fill('#cccccc')
-  await stays(alike)
-  await page.getByLabel('Code colour').fill('#000000')
-  await expect(reason).toHaveText('')
-
-  await text.fill('x'.repeat(3000))
-  await make(page).click()
-  await expect(reason).toContainText('3000 bytes')
-  await text.press('Backspace')
-  await stays('The text is too long for a QR code: 3000 bytes. Use a shorter text or less error correction.')
-  await text.fill('halo')
-  await expect(reason).toHaveText('')
 })
 
-test('many codes: the reason goes away when the table is corrected, and stays while it is true', async ({ page }) => {
+test('many codes: an old error disappears when the table changes', async ({ page }) => {
   await fill(page, 'a,1')
   await start(page).click()
-  const reason = page.getByRole('alert')
-  await expect(reason).toHaveText('The first line must be name,text.')
-  await page.getByLabel('Code colour').fill('#003366')
-  await page.getByLabel('Your table').fill('a,1\nb,2')
-  await expect(reason).toHaveText('The first line must be name,text.')
+  await expect(page.locator('#error')).toHaveText('The first line must be name,text.')
   await page.getByLabel('Your table').fill('name,text\na,1')
   await expect(page.locator('#error')).toHaveText('')
 })
