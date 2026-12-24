@@ -175,6 +175,8 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   form { position: sticky; top: 1.5rem; align-self: start; }
   @media (max-height: 62rem) { body[data-way="many"] form { top: auto; bottom: 1.5rem; align-self: end; } }
 }
+/* An iPhone zooms in when a field with smaller text gets the focus. */
+@media (max-width: 50rem) { textarea, select, input[type="number"] { font-size: 1rem; } }
 @media (max-width: 30rem) { .pair .field:has(#level, #scale) { grid-column: 1 / -1; } }
 
 @media (prefers-reduced-motion: no-preference) {

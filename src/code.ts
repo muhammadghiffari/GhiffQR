@@ -45,15 +45,17 @@ export function encode(text: string, level: Level, smallest = 1, largest = 40): 
 }
 
 export function pixels(code: Code, look: Look): Picture {
-  const width = (code.size + 2 * BORDER) * look.scale
+  const side = code.size + 2 * BORDER
+  const width = side * look.scale
   const data = new Uint8ClampedArray(width * width * 4)
-  const dark = colour(look.dark)
-  const light = colour(look.light)
-  for (let y = 0, at = 0; y < width; y++)
-    for (let x = 0; x < width; x++, at += 4) {
-      const square = code.getModule(Math.floor(x / look.scale) - BORDER, Math.floor(y / look.scale) - BORDER)
-      data.set(square ? dark : light, at)
-    }
+  const whole = new Uint32Array(data.buffer) // one number for each pixel: much faster for millions of them
+  const [dark, light] = new Uint32Array(Uint8Array.from([...colour(look.dark), ...colour(look.light)]).buffer)
+  for (let y = 0; y < side; y++) {
+    const from = y * look.scale * width
+    for (let x = 0; x < side; x++)
+      whole.fill(code.getModule(x - BORDER, y - BORDER) ? dark : light, from + x * look.scale, from + (x + 1) * look.scale)
+    for (let row = 1; row < look.scale; row++) whole.copyWithin(from + row * width, from, from + width)
+  }
   return { data, width, height: width }
 }
 

@@ -12,6 +12,8 @@ Situs https://muhammadghiffari.github.io/GhiffQR/ sedang hidup dan menampilkan i
 2. **Settings**, lalu **Pages**.
 3. Di "Build and deployment", pilih **Source: GitHub Actions**.
 
+Halaman lama tetap online sampai halaman baru terbit untuk pertama kali.
+
 ## 3. Lihat halamannya di komputer (5 menit)
 Perlu Node.js 22.12 atau lebih baru.
 
@@ -23,6 +25,8 @@ npm run dev
 
 Buka alamat yang muncul di terminal. Cek: apakah tampilannya sudah seperti halaman lama, dan apakah latar 3D bergerak lancar. Berhenti dengan Ctrl+C.
 
+Latar 3D tidak muncul kalau animasi Windows dimatikan, atau kalau tidak ada kartu grafis untuk WebGL. Itu bukan kesalahan.
+
 ## 4. Push dan merge (10 menit)
 Alamat push di salinan ini sengaja dimatikan. Nyalakan lagi, lalu push:
 
@@ -31,8 +35,8 @@ git remote set-url --push origin https://github.com/muhammadghiffari/GhiffQR
 git push -u origin final/checked-batches
 ```
 
-1. Di GitHub, buka pull request ke `main`.
-2. Tunggu pemeriksaan "Test and publish" hijau. Pemeriksaan ini belum pernah jalan di GitHub, jadi bisa saja gagal. Kalau gagal, jangan merge.
+1. Di GitHub, buka pull request. Periksa dulu: **base repository** harus `muhammadghiffari/GhiffQR` dan **base** harus `main`. Repo ini berawal dari salinan milik Project Nayuki, jadi GitHub bisa saja memilih repo mereka.
+2. Tunggu pemeriksaan "Test and publish" hijau. Langkah-langkahnya sudah lulus di Linux di komputer ini, tetapi belum pernah jalan di GitHub, jadi masih bisa gagal. Kalau gagal, jangan merge.
 3. Merge. Halaman terbit sendiri.
 4. Buka situsnya dan pastikan sebuah kode muncul.
 
@@ -47,4 +51,4 @@ Pemeriksaan di halaman dilakukan oleh program, bukan kamera. Buat tiga kode di s
 
 Yang ketiga memang seharusnya gagal. Itu alasan halaman memberi peringatan.
 
-Kalau sempat: buka situs di HP, dan di Firefox atau Safari. Semuanya belum pernah dicoba.
+Kalau sempat (tidak wajib): buka situs di HP, dan di Firefox atau Safari. Semuanya belum pernah dicoba. Firefox tidak terpasang di komputer ini, dan kamu tidak mengizinkan pemasangan program lain.

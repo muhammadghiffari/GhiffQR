@@ -33,7 +33,8 @@ Langkah di atas diganti: ikuti `docs/HUMAN.md`.
 Yang kembali dari halaman lama: tampilan gelap, latar 3D (dari file halaman sendiri), "One code", latar transparan, Copy, batas versi, Ctrl+Enter.
 
 - Kode transparan dibaca ulang di atas putih. Di latar gelap kode itu tidak bisa dibaca, dan halaman memberi peringatan.
-- Bukti: `npm test` → 37 lulus, build bersih, tes browser 48 lulus di Edge.
+- ~~Bukti: `npm test` → 37 lulus, build bersih, tes browser 48 lulus di Edge.~~
+- Bukti setelah pemeriksaan akhir: `npm test` → 42 lulus, build bersih, tes browser 50 lulus di Edge dan 50 lulus di Linux (WSL).
 
-Yang belum: belum dicoba di Firefox dan Safari, belum dengan HP sungguhan, kelancaran latar belum diukur, pemeriksaan GitHub dan GitHub Pages belum pernah jalan. Menempel 500 baris bisa membuat Edge diam 1 sampai 4 detik.
+Yang belum: belum dicoba di Firefox dan Safari (Firefox tidak terpasang di sini, dan program lain tidak diizinkan), belum dengan HP sungguhan, kelancaran latar belum diukur, pemeriksaan GitHub dan GitHub Pages belum pernah jalan. Menempel 500 baris bisa membuat Edge diam 1 sampai 4 detik.
 

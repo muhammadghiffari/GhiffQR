@@ -116,6 +116,31 @@ test('a large picture still fails for another text, weak contrast and damage', {
   expect(check(big, huge)).toMatch(/found no code/)
 })
 
+test('the largest picture is made quickly', { timeout: 60_000 }, () => {
+  const code = encode(huge, 'L')
+  const begin = performance.now()
+  pixels(code, { ...look, scale: 20 })
+  expect(performance.now() - begin).toBeLessThan(1000)
+})
+
+test.each([
+  { scale: 1, dark: '#000000', light: '#ffffff' },
+  { scale: 3, dark: '#123456', light: '#fedcba' },
+  { scale: 7, dark: '#a1b2c3', light: null },
+])('every pixel has the colour of its square, also in the empty border: %o', (look) => {
+  const code = encode('halo', 'M')
+  const width = (code.size + 8) * look.scale
+  const rgba = (hex: string | null) => (hex === null ? [0, 0, 0, 0] : [...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)), 255])
+  const expected: number[] = []
+  for (let y = 0; y < width; y++)
+    for (let x = 0; x < width; x++)
+      expected.push(...rgba(code.getModule(Math.floor(x / look.scale) - 4, Math.floor(y / look.scale) - 4) ? look.dark : look.light))
+  const made = pixels(code, look)
+  expect([made.width, made.height]).toEqual([width, width])
+  expect(made.data.length).toBe(expected.length)
+  expect(made.data.findIndex((value, at) => value !== expected[at])).toBe(-1)
+})
+
 /** A code in the middle of a wide white picture, where a smaller copy loses its squares. */
 function inWhite(small: Picture, side: number): Picture {
   const data = new Uint8ClampedArray(side * side * 4).fill(255)

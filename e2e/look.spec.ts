@@ -62,7 +62,7 @@ test.describe('background', () => {
     expect(seen).toEqual([])
   })
 
-  for (const reason of ['reduced motion', 'no WebGL'])
+  for (const reason of ['reduced motion', 'no WebGL', 'WebGL that would run on the processor'])
     test(`it is not even loaded with ${reason}`, async ({ page }) => {
       const seen = complaints(page)
       const files: string[] = []
@@ -70,12 +70,13 @@ test.describe('background', () => {
       await withBackground(page)
       if (reason === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' })
       else
-        await page.addInitScript(() => {
+        await page.addInitScript((none) => {
           const original = HTMLCanvasElement.prototype.getContext as (type: string, options?: object) => RenderingContext | null
           HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
-            return type.startsWith('webgl') ? null : original.call(this, type, options)
+            const refused = none || (options as WebGLContextAttributes)?.failIfMajorPerformanceCaveat
+            return type.startsWith('webgl') && refused ? null : original.call(this, type, options)
           } as typeof HTMLCanvasElement.prototype.getContext
-        })
+        }, reason === 'no WebGL')
       await page.goto('/')
       await makesACode(page)
       await page.waitForLoadState('networkidle')
@@ -94,21 +95,6 @@ test('the page goes on when the file of the background does not load', async ({ 
   expect(failure.url()).toContain('background-')
   await makesACode(page)
   expect(errors).toEqual([])
-})
-
-test('no background when WebGL would run on the processor', async ({ playwright, channel, baseURL }) => {
-  const browser = await playwright.chromium.launch({ channel, args: ['--disable-gpu'] })
-  const page = await browser.newPage({ baseURL })
-  const files: string[] = []
-  page.on('request', (request) => files.push(request.url()))
-  await page.goto('/')
-  const offered = await page.evaluate(() =>
-    [false, true].map((failIfMajorPerformanceCaveat) => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat })))
-  expect(offered, 'WebGL is there, but only on the processor').toEqual([true, false])
-  await makesACode(page)
-  await page.waitForLoadState('networkidle')
-  expect(files.join()).not.toContain('background-')
-  await browser.close()
 })
 
 test('small text outside the card keeps a contrast of 4.5 when a dot passes behind it', async ({ page }) => {
@@ -235,6 +221,10 @@ for (const width of [390, 1440])
           .filter((control) => control.checkVisibility() && control.getBoundingClientRect().height < 44)
           .map((control) => `${control.textContent?.trim() || control.id}: ${control.getBoundingClientRect().height}`))
       expect(low).toEqual([])
+      // An iPhone zooms in when a field with smaller text gets the focus.
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('textarea, select, input[type="number"]')].filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16).map((field) => field.id))
+      if (width === 390) expect(small).toEqual([])
     })
 
 test('the results have a heading, and the status is an element of its own', async ({ page }) => {

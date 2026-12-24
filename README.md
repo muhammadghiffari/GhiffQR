@@ -34,7 +34,7 @@ A transparent code is read back on white. **It cannot be read on a dark backgrou
 It does not replace a test with a real phone on the real print. Paper, light, distance and dirt are not part of the check.
 
 ## Not tried
-- Firefox and Safari (the browser tests ran in Edge).
+- Firefox and Safari (the browser tests ran in Edge, and in Chromium on Linux).
 - A real phone.
 - How smoothly the background moves.
 - Pasting 500 lines into the table can stop Edge for 1 to 4 seconds. Opening a CSV file does not.

@@ -63,7 +63,7 @@ function fileName(name: string): string {
     short += char
   }
   // Windows refuses these names with any ending too.
-  return short.replace(/[\s.]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d) *(?=\.|$)/i, '$1-')
+  return short.replace(/[\s.]+$/, '').replace(/^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]|conin\$|conout\$) *(?=\.|$)/i, '$1-')
 }
 
 /** Windows and macOS see "Menu" and "menu" as the same file. */

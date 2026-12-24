@@ -5,7 +5,7 @@
 | 1 Credit and cleanup | done | `git ls-files \| grep -c node_modules` → 0 (it was 1,614); `git diff cc35b14:typescript-javascript/qrcodegen.ts HEAD:vendor/qrcodegen.ts` → only the lines at the end |
 | 2 Batch | done | `npx vitest run test/batch.test.ts` → 12 passed |
 | 3 Check | done | `npx vitest run test/check.test.ts` → 15 passed; weak contrast and 1 pixel squares are reported |
-| 4 Page | done | `BROWSER_CHANNEL=msedge npm run e2e` → 14 passed in Edge. 500 codes took 16 to 22 s and never blocked the page for 50 ms or more. Looked at 390 px and 1440 px. The Chrome DevTools MCP was not available, so Playwright did this check |
+| 4 Page | done | `BROWSER_CHANNEL=msedge npm run e2e` → 14 passed in Edge. 500 codes took 16 to 22 s ~~and never blocked the page for 50 ms or more~~ (replaced below). Looked at 390 px and 1440 px. The Chrome DevTools MCP was not available, so Playwright did this check |
 | 5 Publish | written, not run | `.github/workflows/pages.yml` needs a push and one setting, see `docs/HUMAN.md`. The built page was tested from a subfolder like `/GhiffQR/` on this computer |
 | Independent review | done | A reviewer that did not write the code found no critical and 4 important problems, all reproduced. Fixed with a test that failed first: double click on Stop, worker without the no-connection rule, empty line above the header, spaces after the comma. Also fixed: Stop with a wrong setting, old results after a refused table, a slow header check. New test: every file in the ZIP says what its row says |
 
@@ -29,9 +29,11 @@ As of the first night. The current one, with R6 to R9, is in `docs/PRD-final.md`
 | 2 Page: old look, 3D background, "One code" | done, one round of fixes after review | `014b79e`, `8971acb` |
 | 3 Documents | done | this commit |
 
-Last full run, on `8971acb`: `npx vitest run` → 37 passed. `npm run build` → no warnings. `BROWSER_CHANNEL=msedge npm run e2e -- --workers=1` → 48 passed in Edge.
+~~Last full run, on `8971acb`: `npx vitest run` → 37 passed. `npm run build` → no warnings. `BROWSER_CHANNEL=msedge npm run e2e -- --workers=1` → 48 passed in Edge.~~
 
-With 500 codes and the background on, the longest block of the page was 101 ms in one measured run (the test allows 200). This replaces "never blocked for 50 ms" above.
+Last full run, after the final review: `npx vitest run` → 42 passed. `npm run build` → no warnings. Browser tests: 50 passed in Edge. The steps of `.github/workflows/pages.yml` on Linux (WSL Ubuntu, Node 22, Chromium, `CI=1`; without the installation of the browser): 42 and 50 passed. Before the fixes 4 of 48 browser tests failed there.
+
+With 500 codes and the background on, the longest block of the page was 101 ms in one measured run (the test allows 200, and 2000 on GitHub). This replaces "never blocked for 50 ms" above.
 
 Built files: first script 166 kB (62 gzip), background with three.js 538 kB (133 gzip, loaded later), style sheet 10 kB.
 
@@ -39,22 +41,22 @@ Built files: first script 166 kB (62 gzip), background with three.js 538 kB (133
 
 | Limit of the first night | Now | Proof |
 |---|---|---|
-| ~~Very large codes are slow: version 40 at 20 pixels takes about 6 s each (measured by the reviewer).~~ | fixed | `test/check.test.ts`: "the largest picture is checked quickly" (under 2 s; measured 2958 ms before, 476 and 759 ms after, on this computer) |
+| ~~Very large codes are slow: version 40 at 20 pixels takes about 6 s each (measured by the reviewer).~~ | ~~fixed~~ faster since the final review | ~~`test/check.test.ts`: "the largest picture is checked quickly" (under 2 s; measured 2958 ms before, 476 and 759 ms after, on this computer)~~ That was the reading alone; making the picture was still slow. Making plus checking one PNG of version 40 at 20 pixels, in Edge on this computer, three runs each, one after the other: 8.3 to 8.6 s before, 1.6 to 2.6 s after. Another round, with other work on the computer: 6.2 to 8.0 s and 2.9 to 3.2 s. Tests: "the largest picture is made quickly", "the largest picture is checked quickly" |
 | ~~A cell that is pasted from a spreadsheet and starts with a quote mark is read as CSV, so its quotes are lost or the table is refused.~~ | fixed | `test/batch.test.ts`: "a table pasted from a spreadsheet keeps the quotes that are part of a text" |
 | ~~File names are cut at 100 characters, not bytes. `con.txt` is not treated as a reserved Windows name.~~ | fixed | `test/batch.test.ts`: "a long name of wide characters fits in a file name, with no character cut in half" and "a reserved name is changed even with an ending" |
 | ~~The results heading is announced as a status, so screen readers do not list it as a heading.~~ | fixed | `e2e/look.spec.ts`: "the results have a heading, and the status is an element of its own" |
-| ~~The time limits in the 500-code test could be tight on a slow GitHub computer.~~ | raised, not proven | the 500-code test in `e2e/page.spec.ts` now has 240 s; it has never run on GitHub |
+| ~~The time limits in the 500-code test could be tight on a slow GitHub computer.~~ | raised, not proven | the 500-code test in `e2e/page.spec.ts` now has 240 s; it has never run on GitHub. It passed on Linux in WSL |
 | ~~`.claude/skills/vite-patterns` is a copied work instruction for the coding assistant, not part of the product and not the owner's text.~~ | explained, stays | `README.md` says that it is a work instruction and not part of the product |
 
 ## Known limits now
 
-- Not tried in Firefox or Safari, and not with a real phone.
+- Not tried in Firefox or Safari, and not with a real phone. Firefox is not installed on this computer and the owner allowed no other software. All three stay optional for the owner.
 - How smoothly the background moves was not measured.
-- GitHub CI and GitHub Pages never ran.
+- GitHub CI and GitHub Pages never ran. The steps of the check passed on Linux in WSL with nothing else running. With another browser suite on the computer the longest block there was 3 to 7 s, and that test failed; alone it was 137 to 753 ms.
 - Pasting 500 lines into the table can block Edge for 1 to 4 s. A bare text field does the same, so it is the browser.
 - The contrast test does not cover the large title or the notice under the switch.
 - A table with tabs: a cell that starts with a quote and never closes can join a later row without a message.
-- A text too long for version 40, with a lower largest version set, is told to allow a larger version.
-- File names: Windows also reserves `COM¹`, `LPT²`, `CONIN$` and `CONOUT$`. These are not changed.
+- ~~A text too long for version 40, with a lower largest version set, is told to allow a larger version.~~ Fixed in `014b79e`.
+- ~~File names: Windows also reserves `COM¹`, `LPT²`, `CONIN$` and `CONOUT$`. These are not changed.~~ Fixed after the final review.
 - A smallest version above the largest is reported on every row of a batch.
-- The 2 s limit of the speed test could be tight on a slow computer.
+- The limits of the speed tests (2 s for checking, 1 s for making) could be tight on a slow computer.

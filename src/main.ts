@@ -26,7 +26,7 @@ const BROKEN = 'This browser cannot run the check.'
 const worker = new CheckWorker()
 const waiting = new Map<number, { resolve: (output: never) => void; reject: (error: Error) => void }>()
 let last = 0
-let broken = false
+let broken = !('OffscreenCanvas' in window)
 
 worker.onmessage = ({ data: { id, output, error } }) => {
   const call = waiting.get(id)!
@@ -154,6 +154,7 @@ savePng.addEventListener('click', () => save(png, 'ghiffqr.png'))
 saveSvg.addEventListener('click', () => save(svg, 'ghiffqr.svg'))
 copy.addEventListener('click', async () => {
   const mine = latest
+  get('verdict').textContent = '' // otherwise a second "copied" is no change, and is not read aloud
   let result = 'The picture is copied'
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
@@ -175,7 +176,9 @@ let changed = false
 
 function sumUp() {
   const text = outcome && changed ? `${outcome}. Made before the last change.` : outcome || 'No codes yet'
-  if (summary.textContent !== text) summary.textContent = text
+  if (summary.textContent === text) return
+  summary.textContent = text
+  if (news.textContent) news.textContent = `Many codes: ${text}`
 }
 
 async function run(rows: Row[], settings: Settings) {
@@ -209,7 +212,7 @@ async function run(rows: Row[], settings: Settings) {
     ? `${stopped}${count === 1 ? 'The code' : `All ${count} codes`} can be read`
     : `${stopped}${done.length} of ${count} codes can be read`
   sumUp()
-  if (!many()) news.textContent = `Many codes: ${outcome}`
+  if (!many()) news.textContent = `Many codes: ${summary.textContent}`
   progress.hidden = true
   download.hidden = done.length === 0
   download.textContent = `Download ${done.length === 1 ? '1 code' : `${done.length} codes`} (ZIP)`

@@ -88,3 +88,8 @@ test('a long name of wide characters fits in a file name, with no character cut 
 test('a reserved name is changed even with an ending', () => {
   expect(names('name,text\ncon.txt,1\nCOM1.a.b,2\nconsole,3\nicon.con,4')).toEqual(['con-.txt', 'COM1-.a.b', 'console', 'icon.con'])
 })
+
+test('the rare reserved names of Windows are changed too', () => {
+  expect(names('name,text\nCOM¹,1\nlpt².txt,2\ncom³,3\nCONIN$,4\nconout$.a,5\nCOM⁴,6\nconin,7'))
+    .toEqual(['COM¹-', 'lpt²-.txt', 'com³-', 'CONIN$-', 'conout$-.a', 'COM⁴', 'conin'])
+})
