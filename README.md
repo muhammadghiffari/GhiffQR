@@ -14,7 +14,7 @@ GhiffQR is a small page around it, by Muhammad Ghiffari. It makes one code from 
 
 Both ways share the settings: size, colours, error correction, smallest and largest version, transparent background. Every picture is read back with [jsQR](https://github.com/cozmo/jsQR) and compared with your text.
 
-Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. With reduced motion the background is a still picture; the Motion button switches all movement on or off.
+Everything runs in your browser. The page may not open any connection, so your texts cannot leave it. The moving 3D background and the fonts are files of the page itself. With reduced motion the background is a still picture; the Motion button switches all movement on or off. The background does not start without a graphics card for WebGL.
 
 ## Example table
 

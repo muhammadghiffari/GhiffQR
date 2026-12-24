@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Buka alamat yang muncul di terminal. Cek: apakah tampilannya sudah seperti halaman lama, dan apakah latar 3D bergerak lancar. Berhenti dengan Ctrl+C.
+Buka alamat yang muncul di terminal, lalu tekan **Motion** di kanan atas bila gambarnya diam (animasi Windows di laptopmu mati). Cek: apakah tampilannya sudah sesuai seleramu, dan apakah latar 3D bergerak lancar. Berhenti dengan Ctrl+C.
 
 Latar 3D tidak muncul kalau animasi Windows dimatikan, atau kalau tidak ada kartu grafis untuk WebGL. Itu bukan kesalahan.
 
@@ -56,5 +56,5 @@ Kalau sempat (tidak wajib): buka situs di HP, dan di Firefox atau Safari. Semuan
 ## 6. Dua pilihan (tidak wajib)
 Halaman tetap bekerja kalau kamu tidak memilih apa-apa.
 
-- **Tombol jeda untuk latar 3D.** Aturan aksesibilitas (WCAG 2.2.2) meminta cara untuk menghentikan gerakan yang jalan sendiri lebih dari 5 detik. Sekarang latar hanya berhenti kalau animasi dimatikan di setelan komputer. Mau ada tombolnya? Bilang saja.
+- ~~**Tombol jeda untuk latar 3D.**~~ Sudah ada sejak 25 Desember 2026: tombol **Motion**.
 - **File `docs/.semalam-selesai`.** Isinya hanya tanda "selesai" untuk skrip `semalam.sh`, yang ada di luar repo ini. Kalau skrip itu tidak kamu pakai lagi, file ini boleh dihapus.
