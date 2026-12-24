@@ -11,8 +11,8 @@ test('reads a name and a text from each row', () => {
 })
 
 test('keeps Indonesian text with symbols, commas, quotes and line breaks', () => {
-  const [row] = readTable('name,text\r\nwarung,"Warung ""Bu Tini"" – diskon 50%, tiap Jum’at\r\nJl. Melati & Mawar"\r\n')
-  expect(row.text).toBe('Warung "Bu Tini" – diskon 50%, tiap Jum’at\r\nJl. Melati & Mawar')
+  const [row] = readTable('name,text\r\nwarung,"Warung ""Bu Tini"" – diskon 50%, tiap Jum’at\nJl. Melati & Mawar"\r\n')
+  expect(row.text).toBe('Warung "Bu Tini" – diskon 50%, tiap Jum’at\nJl. Melati & Mawar')
 })
 
 test('reads what Excel makes: a mark at the start, semicolons, or tabs when pasted', () => {
@@ -22,6 +22,10 @@ test('reads what Excel makes: a mark at the start, semicolons, or tabs when past
 
 test('two rows with the same name get two file names', () => {
   expect(names('name,text\nmeja,1\nMeja,2\nmeja (2),3\nmeja,4')).toEqual(['meja', 'Meja (2)', 'meja (2) (2)', 'meja (3)'])
+})
+
+test('names that a Mac sees as one file get two file names, and stay as typed', () => {
+  expect(names('name,text\nCaf\u00e9,1\ncafe\u0301,2\nJ\u030c,3\n\u01f0,4')).toEqual(['Caf\u00e9', 'cafe\u0301 (2)', 'J\u030c', '\u01f0 (2)'])
 })
 
 test('a name becomes a file name that every computer accepts', () => {
@@ -39,7 +43,12 @@ test('an empty line is skipped, a row without a text is reported', () => {
 
 test('a row with a comma outside quotes is reported, not cut off', () => {
   expect(readTable('name,text\na,Halo, dunia')[0].problem).toMatch(/3 columns/)
-  expect(readTable('name,text\nonly')[0].problem).toMatch(/1 column,/)
+  expect(readTable('name,text\nonly')[0].problem).toBe('The row has 1 column, not 2.')
+})
+
+test.each([[',', 'comma'], [';', 'semicolon'], ['\t', 'tab']])('the advice for too many columns names the separator of the table: %j', (separator, name) => {
+  expect(readTable(['name', 'text\na', 'b', 'c'].join(separator))[0].problem)
+    .toBe(`The row has 3 columns, not 2. Put a text with a ${name} between "quotes".`)
 })
 
 test('500 rows are fine, 501 rows are refused', () => {
@@ -77,6 +86,23 @@ test('a table pasted from a spreadsheet keeps the quotes that are part of a text
   expect(text('"Kopi')).toBe('"Kopi')
   for (const inside of ['a\nb', 'a\tb', 'a,b', 'a;b']) expect(text(`"${inside}"`)).toBe(inside)
   expect(text('"a ""b"""')).toBe('a "b"')
+})
+
+test('a row that a stray quote joins with the next one is reported, in the text and in the name', () => {
+  const joined = /tab and a line break/
+  expect(readTable('name\ttext\na\t"Kopi\nb\tTeh"\nc\tSusu')).toEqual([
+    { row: 2, name: 'a', text: '', problem: expect.stringMatching(joined) },
+    { row: 3, name: 'c', text: 'Susu' },
+  ])
+  expect(readTable('name\ttext\n"a\tKopi\r\nb"\tTeh')[0].problem).toMatch(joined)
+  // A comma and a line break are normal in one text of a CSV file.
+  expect(readTable('name,text\na,"Jl. Melati, 1\nJakarta"')[0].text).toBe('Jl. Melati, 1\nJakarta')
+})
+
+test.each([',', ';', '\t'])('a stray quote in the first line does not swallow the first row: %j', (separator) => {
+  for (const table of ['"name,text\na,1"\nb,2', 'name,"text\na,1"\nb,2'])
+    expect(() => readTable(table.replaceAll(',', separator))).toThrow('The first line must be name,text.')
+  expect(readTable('"name","text"\na,1'.replaceAll(',', separator))).toHaveLength(1)
 })
 
 test('a long name of wide characters fits in a file name, with no character cut in half', () => {

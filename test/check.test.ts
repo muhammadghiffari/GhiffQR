@@ -120,7 +120,7 @@ test('the largest picture is made quickly', { timeout: 60_000 }, () => {
   const code = encode(huge, 'L')
   const begin = performance.now()
   pixels(code, { ...look, scale: 20 })
-  expect(performance.now() - begin).toBeLessThan(1000)
+  expect(performance.now() - begin).toBeLessThan(500)
 })
 
 test.each([
