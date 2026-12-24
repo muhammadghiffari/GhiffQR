@@ -1,0 +1,72 @@
+/** From a text to a QR code, and from a code to a picture. The code itself comes from Project Nayuki's library. */
+
+import { qrcodegen } from '../vendor/qrcodegen'
+
+export type Code = qrcodegen.QrCode
+
+export interface Look {
+  /** Pixels for one side of a square. */
+  scale: number
+  dark: string
+  light: string
+}
+
+export interface Picture {
+  data: Uint8ClampedArray<ArrayBuffer>
+  width: number
+  height: number
+}
+
+export const LEVELS = {
+  L: qrcodegen.QrCode.Ecc.LOW,
+  M: qrcodegen.QrCode.Ecc.MEDIUM,
+  Q: qrcodegen.QrCode.Ecc.QUARTILE,
+  H: qrcodegen.QrCode.Ecc.HIGH,
+}
+export type Level = keyof typeof LEVELS
+
+/** Empty squares around the code. The standard asks for four. */
+const BORDER = 4
+
+export function encode(text: string, level: Level): Code {
+  if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text))
+    throw new Error('The text has a broken character.')
+  try {
+    return qrcodegen.QrCode.encodeText(text, LEVELS[level])
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    const bytes = new TextEncoder().encode(text).length
+    throw new Error(`The text is too long for a QR code: ${bytes} bytes. Use a shorter text or less error correction.`)
+  }
+}
+
+export function pixels(code: Code, look: Look): Picture {
+  const width = (code.size + 2 * BORDER) * look.scale
+  const data = new Uint8ClampedArray(width * width * 4)
+  const dark = colour(look.dark)
+  const light = colour(look.light)
+  for (let y = 0, at = 0; y < width; y++)
+    for (let x = 0; x < width; x++, at += 4) {
+      const square = code.getModule(Math.floor(x / look.scale) - BORDER, Math.floor(y / look.scale) - BORDER)
+      data.set(square ? dark : light, at)
+    }
+  return { data, width, height: width }
+}
+
+export function svg(code: Code, look: Look): string {
+  const side = code.size + 2 * BORDER
+  let path = ''
+  for (let y = 0; y < code.size; y++)
+    for (let x = 0; x < code.size; x++) {
+      const start = x
+      while (code.getModule(x, y)) x++
+      if (x > start) path += `M${start + BORDER} ${y + BORDER}h${x - start}v1h-${x - start}z`
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${side * look.scale}" height="${side * look.scale}" ` +
+    `viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges">` +
+    `<path fill="${look.light}" d="M0 0h${side}v${side}H0z"/><path fill="${look.dark}" d="${path}"/></svg>`
+}
+
+function colour(hex: string): number[] {
+  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(255)
+}
