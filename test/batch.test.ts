@@ -69,3 +69,22 @@ test('a strange first line does not freeze the reader', () => {
   expect(() => readTable('name' + '\t'.repeat(60_000) + 'x')).toThrow('name,text')
   expect(performance.now() - begin).toBeLessThan(500)
 })
+
+test('a table pasted from a spreadsheet keeps the quotes that are part of a text', () => {
+  const text = (cell: string) => readTable(`name\ttext\na\t${cell}`)[0].text
+  expect(text('"Kopi" enak')).toBe('"Kopi" enak')
+  expect(text('"Kopi"')).toBe('"Kopi"')
+  expect(text('"Kopi')).toBe('"Kopi')
+  for (const inside of ['a\nb', 'a\tb', 'a,b', 'a;b']) expect(text(`"${inside}"`)).toBe(inside)
+  expect(text('"a ""b"""')).toBe('a "b"')
+})
+
+test('a long name of wide characters fits in a file name, with no character cut in half', () => {
+  const [name] = names(`name,text\n${'😀'.repeat(100)},1`)
+  expect(name).toBe('😀'.repeat(50))
+  expect(new TextEncoder().encode(`${name} (500).png`).length).toBeLessThanOrEqual(255)
+})
+
+test('a reserved name is changed even with an ending', () => {
+  expect(names('name,text\ncon.txt,1\nCOM1.a.b,2\nconsole,3\nicon.con,4')).toEqual(['con-.txt', 'COM1-.a.b', 'console', 'icon.con'])
+})

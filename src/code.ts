@@ -8,7 +8,8 @@ export interface Look {
   /** Pixels for one side of a square. */
   scale: number
   dark: string
-  light: string
+  /** null: see-through. */
+  light: string | null
 }
 
 export interface Picture {
@@ -28,13 +29,15 @@ export type Level = keyof typeof LEVELS
 /** Empty squares around the code. The standard asks for four. */
 const BORDER = 4
 
-export function encode(text: string, level: Level): Code {
+export function encode(text: string, level: Level, smallest = 1, largest = 40): Code {
+  if (smallest > largest) throw new Error('The smallest version is larger than the largest one.')
   if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text))
     throw new Error('The text has a broken character.')
   try {
-    return qrcodegen.QrCode.encodeText(text, LEVELS[level])
+    return qrcodegen.QrCode.encodeSegments(qrcodegen.QrSegment.makeSegments(text), LEVELS[level], smallest, largest)
   } catch (error) {
     if (!(error instanceof RangeError)) throw error
+    if (largest < 40) throw new Error(`The text does not fit into version ${largest}. Allow a larger version.`)
     const bytes = new TextEncoder().encode(text).length
     throw new Error(`The text is too long for a QR code: ${bytes} bytes. Use a shorter text or less error correction.`)
   }
@@ -64,9 +67,11 @@ export function svg(code: Code, look: Look): string {
     }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${side * look.scale}" height="${side * look.scale}" ` +
     `viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges">` +
-    `<path fill="${look.light}" d="M0 0h${side}v${side}H0z"/><path fill="${look.dark}" d="${path}"/></svg>`
+    (look.light === null ? '' : `<path fill="${look.light}" d="M0 0h${side}v${side}H0z"/>`) +
+    `<path fill="${look.dark}" d="${path}"/></svg>`
 }
 
-function colour(hex: string): number[] {
+function colour(hex: string | null): number[] {
+  if (hex === null) return [0, 0, 0, 0]
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(255)
 }

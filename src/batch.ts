@@ -34,14 +34,21 @@ export function readTable(csv: string): Row[] {
   })
 }
 
-/** Cells of each row. A cell between quotes may hold separators, line breaks and doubled quotes. Spaces around a cell do not count. */
+/**
+ * Cells of each row. A cell between quotes may hold separators, line breaks and doubled quotes. Spaces around a cell do not count.
+ * With tabs (pasted from a spreadsheet) quotes are part of the text, unless the cell holds something that needs them.
+ */
 function split(table: string, separator: string): string[][] {
   const rows: string[][] = [[]]
-  const cell = new RegExp(`(?: *"((?:[^"]|"")*)" *|(?! *")([^${separator}\\r\\n]*))(${separator}|\\r?\\n|\\r|$)`, 'y')
+  const tabs = separator === '\t'
+  const plain = `${tabs ? '' : '(?! *")'}([^${separator}\\r\\n]*)`
+  const cell = new RegExp(`(?: *"((?:[^"]|"")*)" *|${plain})(${separator}|\\r?\\n|\\r|$)`, 'y')
   while (true) {
     const found = cell.exec(table)
     if (!found) throw new Error(`The quotes in row ${rows.length} are not right. A quote inside a text is written twice: "".`)
-    rows[rows.length - 1].push(found[1]?.replaceAll('""', '"') ?? found[2].trim())
+    const quoted = found[1] !== undefined && (!tabs || /[\r\n\t,;]|""/.test(found[1]))
+    const asItIs = () => found[0].slice(0, found[0].length - found[3].length).trim()
+    rows[rows.length - 1].push(quoted ? found[1].replaceAll('""', '"') : asItIs())
     if (cell.lastIndex === table.length && found[3] !== separator) return rows
     if (found[3] !== separator) rows.push([])
   }
@@ -49,9 +56,14 @@ function split(table: string, separator: string): string[][] {
 
 /** Without the characters that Windows, macOS or Linux refuse in a file name. */
 function fileName(name: string): string {
-  const safe = [...name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/^[\s.]+/, '')]
-    .slice(0, 100).join('').replace(/[\s.]+$/, '')
-  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(safe) ? `${safe}-` : safe
+  let short = ''
+  // 255 bytes is the most a file name may have; this leaves room for " (500).png".
+  for (const char of [...name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/^[\s.]+/, '')].slice(0, 100)) {
+    if (new TextEncoder().encode(short + char).length > 200) break
+    short += char
+  }
+  // Windows refuses these names with any ending too.
+  return short.replace(/[\s.]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d) *(?=\.|$)/i, '$1-')
 }
 
 /** Windows and macOS see "Menu" and "menu" as the same file. */

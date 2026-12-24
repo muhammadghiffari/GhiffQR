@@ -106,6 +106,8 @@ async function makeAndCheck(row: Row, settings: Settings): Promise<string | null
 function pixelsOf(image: HTMLImageElement): Picture {
   const { naturalWidth: width, naturalHeight: height } = image
   const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+  context.fillStyle = '#ffffff' // a see-through code is read as it looks on white
+  context.fillRect(0, 0, width, height)
   context.drawImage(image, 0, 0)
   return { data: context.getImageData(0, 0, width, height).data as Picture['data'], width, height }
 }
@@ -158,6 +160,8 @@ get('form').addEventListener('submit', (event) => {
     void run(readTable(table.value), {
       format: value('format') as Settings['format'],
       level: value('level') as Level,
+      smallest: 1,
+      largest: 40,
       scale: Number(value('scale')),
       dark: value('dark'),
       light: value('light'),

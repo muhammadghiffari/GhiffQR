@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { check } from '../src/check'
-import { encode, pixels, svg } from '../src/code'
+import { encode, pixels, svg, type Level, type Look, type Picture } from '../src/code'
 
 const look = { level: 'M', scale: 8, dark: '#000000', light: '#ffffff' } as const
-const picture = (text: string, change = {}) => {
+const picture = (text: string, change: Partial<Look> & { level?: Level } = {}) => {
   const settings = { ...look, ...change }
   return pixels(encode(text, settings.level), settings)
 }
@@ -69,4 +69,65 @@ test('the SVG has the same squares as the picture', () => {
   const side = (code.size + 8) * 8
   expect(text).toContain(`width="${side}" height="${side}"`)
   expect(text).toContain('#112233')
+})
+
+/** What the page does before the check: a see-through square shows the white behind it. */
+function onWhite(picture: Picture) {
+  for (let at = 0; at < picture.data.length; at += 4) if (picture.data[at + 3] === 0) picture.data.fill(255, at, at + 4)
+  return picture
+}
+
+test('without a background colour only the dark squares are painted', () => {
+  const code = encode('halo', 'M')
+  const { data, width } = pixels(code, { ...look, light: null })
+  const alpha = (square: number) => data[(square * look.scale * width + square * look.scale) * 4 + 3]
+  expect(alpha(0)).toBe(0) // the empty border
+  expect(alpha(4)).toBe(255) // the corner of a finder pattern
+  expect(svg(code, { ...look, light: null }).match(/<path/g)).toHaveLength(1)
+})
+
+test('a see-through code is judged as it looks on white', () => {
+  expect(check(onWhite(picture('halo', { light: null })), 'halo')).toBeNull()
+  expect(check(onWhite(picture('halo', { light: null, dark: '#ffff00' })), 'halo')).toMatch(/too alike/)
+})
+
+test('the version stays between the smallest and the largest', () => {
+  expect(encode('hi', 'M', 5, 40).version).toBe(5)
+  expect(() => encode('hi', 'M', 10, 5)).toThrow('The smallest version is larger than the largest one.')
+  expect(() => encode('x'.repeat(100), 'M', 1, 2)).toThrow('The text does not fit into version 2. Allow a larger version.')
+  expect(() => encode('x'.repeat(2332), 'M', 1, 40)).toThrow('The text is too long for a QR code: 2332 bytes.')
+})
+
+const huge = 'x'.repeat(2900) // version 40: 3,700 pixels wide at 20 for each square
+
+test('the largest picture is checked quickly', { timeout: 60_000 }, () => {
+  const big = picture(huge, { level: 'L', scale: 20 })
+  const begin = performance.now()
+  expect(check(big, huge)).toBeNull()
+  expect(performance.now() - begin).toBeLessThan(2000)
+})
+
+test('a large picture still fails for another text, weak contrast and damage', { timeout: 60_000 }, () => {
+  const big = picture(huge, { level: 'L', scale: 20 })
+  expect(check(big, 'hola')).toMatch(/reads as “xxx/)
+  expect(check(picture(huge, { level: 'L', scale: 20, dark: '#c8c8c8' }), huge)).toMatch(/too alike/)
+  big.data.fill(255, 0, big.data.length / 2)
+  expect(check(big, huge)).toMatch(/found no code/)
+})
+
+/** A code in the middle of a wide white picture, where a smaller copy loses its squares. */
+function inWhite(small: Picture, side: number): Picture {
+  const data = new Uint8ClampedArray(side * side * 4).fill(255)
+  const corner = (side - small.width) >> 1
+  for (let y = 0; y < small.height; y++)
+    data.set(small.data.subarray(y * small.width * 4, (y + 1) * small.width * 4), ((corner + y) * side + corner) * 4)
+  return { data, width: side, height: side }
+}
+
+test('a code that a smaller copy loses is read from the whole picture', { timeout: 60_000 }, () => {
+  expect(check(inWhite(picture('halo', { scale: 4 }), 5200), 'halo')).toBeNull()
+})
+
+test('the size of a square is counted in the whole picture, not in the smaller copy', { timeout: 60_000 }, () => {
+  expect(check(inWhite(picture('halo', { scale: 4 }), 3900), 'halo')).toBeNull()
 })

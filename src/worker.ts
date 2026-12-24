@@ -7,11 +7,13 @@ import { encode, pixels, svg, type Level, type Look, type Picture } from './code
 export interface Settings extends Look {
   format: 'png' | 'svg'
   level: Level
+  smallest: number
+  largest: number
 }
 
 const jobs = {
   async make(text: string, settings: Settings): Promise<Blob> {
-    const code = encode(text, settings.level)
+    const code = encode(text, settings.level, settings.smallest, settings.largest)
     if (settings.format === 'svg') return new Blob([svg(code, settings)], { type: 'image/svg+xml' })
     const { data, width, height } = pixels(code, settings)
     const canvas = new OffscreenCanvas(width, height)

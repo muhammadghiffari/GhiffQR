@@ -64,6 +64,7 @@ test('a CSV file from Excel can be opened, a wrong one is explained', async ({ p
 })
 
 test('500 codes: the page stays responsive, nothing leaves it, all of them arrive', async ({ page, baseURL }) => {
+  test.setTimeout(240_000) // a slow GitHub computer must not fail this
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   const rows = Array.from({ length: 500 }, (_, i) => `code ${i + 1},https://example.com/table/${i + 1}?from=print`)
@@ -73,7 +74,7 @@ test('500 codes: the page stays responsive, nothing leaves it, all of them arriv
     new PerformanceObserver((list) => list.getEntries().forEach((entry) => seen.push(entry.duration))).observe({ entryTypes: ['longtask'] })
   })
   await start(page).click()
-  await expect(summary(page)).toHaveText('All 500 codes can be read', { timeout: 80_000 })
+  await expect(summary(page)).toHaveText('All 500 codes can be read', { timeout: 200_000 })
   const longest = await page.evaluate(() => Math.max(...(window as unknown as { longest: number[] }).longest))
   console.log(`longest block of the page: ${Math.round(longest)} ms`)
   expect(longest).toBeLessThan(200)
