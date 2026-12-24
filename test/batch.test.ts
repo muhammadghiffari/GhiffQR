@@ -1,0 +1,56 @@
+import { expect, test } from 'vitest'
+import { readTable } from '../src/batch'
+
+const names = (csv: string) => readTable(csv).map((row) => row.name)
+
+test('reads a name and a text from each row', () => {
+  expect(readTable('name,text\nmenu,https://example.com/menu\nwifi,halo')).toEqual([
+    { row: 2, name: 'menu', text: 'https://example.com/menu' },
+    { row: 3, name: 'wifi', text: 'halo' },
+  ])
+})
+
+test('keeps Indonesian text with symbols, commas, quotes and line breaks', () => {
+  const [row] = readTable('name,text\r\nwarung,"Warung ""Bu Tini"" – diskon 50%, tiap Jum’at\r\nJl. Melati & Mawar"\r\n')
+  expect(row.text).toBe('Warung "Bu Tini" – diskon 50%, tiap Jum’at\r\nJl. Melati & Mawar')
+})
+
+test('reads what Excel makes: a mark at the start, semicolons, or tabs when pasted', () => {
+  expect(readTable('\uFEFFName;Text\na;b,c')).toEqual([{ row: 2, name: 'a', text: 'b,c' }])
+  expect(readTable('name\ttext\na\tb;c')).toEqual([{ row: 2, name: 'a', text: 'b;c' }])
+})
+
+test('two rows with the same name get two file names', () => {
+  expect(names('name,text\nmeja,1\nMeja,2\nmeja (2),3\nmeja,4')).toEqual(['meja', 'Meja (2)', 'meja (2) (2)', 'meja (3)'])
+})
+
+test('a name becomes a file name that every computer accepts', () => {
+  expect(names('name,text\n../a/b:c?,1\ncon,2\n,3\n" x. ",4\n...,5')).toEqual(['-a-b-c-', 'con-', 'row-4', 'x', 'row-6'])
+  expect(names(`name,text\n${'n'.repeat(300)},1`)[0]).toHaveLength(100)
+})
+
+test('an empty line is skipped, a row without a text is reported', () => {
+  expect(readTable('name,text\n\na,1\n,\nb,\n')).toEqual([
+    { row: 3, name: 'a', text: '1' },
+    { row: 4, name: 'row-4', text: '', problem: 'The row has no text.' },
+    { row: 5, name: 'b', text: '', problem: 'The row has no text.' },
+  ])
+})
+
+test('a row with a comma outside quotes is reported, not cut off', () => {
+  expect(readTable('name,text\na,Halo, dunia')[0].problem).toMatch(/3 columns/)
+  expect(readTable('name,text\nonly')[0].problem).toMatch(/1 column,/)
+})
+
+test('500 rows are fine, 501 rows are refused', () => {
+  const rows = (n: number) => 'name,text\n' + Array.from({ length: n }, (_, i) => `n${i},t${i}`).join('\n')
+  expect(readTable(rows(500))).toHaveLength(500)
+  expect(() => readTable(rows(501))).toThrow('501 rows')
+})
+
+test('a file that is not such a table says what is wrong', () => {
+  expect(() => readTable('')).toThrow('name,text')
+  expect(() => readTable('nama,isi\na,b')).toThrow('name,text')
+  expect(() => readTable('name,text')).toThrow('no rows')
+  expect(() => readTable('name,text\na,"b\nc,d')).toThrow('row 2')
+})
