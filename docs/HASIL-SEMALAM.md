@@ -1,6 +1,6 @@
 # Hasil kerja: GhiffQR
 
-Cabang lokal `final/checked-batches`. Belum di-push, belum ada pull request.
+Cabang lokal `final/checked-batches`. Di-push 25 Desember 2026; belum ada pull request.
 
 ## Yang sudah jalan, dengan bukti
 

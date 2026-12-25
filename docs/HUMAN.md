@@ -1,6 +1,6 @@
 # Yang harus kamu lakukan
 
-Belum ada yang di-push. Semua ada di cabang lokal `final/checked-batches`. Waktu di bawah hanya perkiraan. Ikuti urutannya.
+Cabang `final/checked-batches` sudah di-push pada 25 Desember 2026. `main` belum berubah, jadi situsnya masih versi lama. Waktu di bawah hanya perkiraan. Ikuti urutannya.
 
 ## 1. ~~Setujui lisensi~~ (selesai)
 Kamu menyetujui **MIT** untuk bagianmu pada 25 Desember 2026. Tidak ada yang perlu dilakukan lagi.
@@ -27,15 +27,14 @@ Buka alamat yang muncul di terminal, lalu tekan **Motion** di kanan atas bila ga
 
 Kalau animasi Windows dimatikan, latar 3D diam sampai **Motion** ditekan. Kalau tidak ada kartu grafis untuk WebGL, latarnya tidak muncul. Itu bukan kesalahan.
 
-## 4. Push dan merge (10 menit)
-Alamat push di salinan ini sengaja dimatikan. Nyalakan lagi, lalu push:
+## 4. Pull request dan merge (10 menit)
+Buat pull request:
 
 ```powershell
-git remote set-url --push origin https://github.com/muhammadghiffari/GhiffQR
-git push -u origin final/checked-batches
+gh pr create --repo muhammadghiffari/GhiffQR --base main --head final/checked-batches --fill
 ```
 
-1. Di GitHub, buka pull request. Periksa dulu: **base repository** harus `muhammadghiffari/GhiffQR` dan **base** harus `main`. Repo ini berawal dari salinan milik Project Nayuki, jadi GitHub bisa saja memilih repo mereka.
+1. Kalau membuatnya lewat situs GitHub, periksa dulu: **base repository** harus `muhammadghiffari/GhiffQR` dan **base** harus `main`. Repo ini berawal dari salinan milik Project Nayuki, jadi GitHub bisa saja memilih repo mereka.
 2. Tunggu pemeriksaan "Test and publish" hijau. Langkah-langkahnya sudah lulus di Linux di komputer ini, tetapi belum pernah jalan di GitHub, jadi masih bisa gagal. Kalau gagal, jangan merge.
 3. Merge. Halaman terbit sendiri.
 4. Buka situsnya dan pastikan sebuah kode muncul.
